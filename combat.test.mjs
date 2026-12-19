@@ -207,7 +207,8 @@ test("a goal's style on a weapon (modeFor), the strongest spell you cast, and wh
   assert.equal(C.bestSpell(60, { weapon: 'saradomin_staff' }), 'saradomin_strike');
   assert.equal(C.bestSpell(50, { weapon: 'ibanstaff' }), 'iban_blast');
   assert.equal(C.bestSpell(39), 'fire_bolt', 'Crumble Undead only on the undead');
-  assert.equal(C.bestSpell(39, {}, { undead: true }), 'fire_bolt', '(and its 8 is less than Fire Bolt\'s 12)');
+  // (rev 289: Crumble Undead's max hit is 15, Fire Bolt's 12)
+  assert.equal(C.bestSpell(39, {}, { undead: true }), 'crumble_undead', '(and its 15 is more than Fire Bolt\'s 12)');
   const bow = C.rangedGearOf({ weapon: 'magic_shortbow', ammo: 'rune_arrow', body: 'dragonhide_body', legs: 'dragonhide_chaps', hands: 'dragon_vambraces' });
   assert.deepEqual([bow.ammo, bow.attack, bow.strength, bow.rate, bow.problem], ['rune_arrow', 69 + 31, 49, 4, null]);
   const knife = C.rangedGearOf({ weapon: 'rune_knife', ammo: 'rune_arrow' });
@@ -289,4 +290,27 @@ test("(v3.6.2) the DPS tab's quests follow the Quests tab: each quest items wait
   const levels = { attack: 60, strength: 60, defence: 60, hitpoints: 60, ranged: 1, magic: 1, prayer: 1 };
   assert.equal(C.bestFromBank({ kind: 'melee', levels, items, quests: new Set(['Lost City']) }).slots.weapon, 'dragon_longsword');
   assert.equal(C.bestFromBank({ kind: 'melee', levels, items, quests: new Set(['Dragon Slayer']) }).slots.weapon, 'rune_longsword');
+});
+
+// (v3.7, rev 289) The Salve amulet against the undead, melee only: the server scales your attack roll (pvm_attack_roll)
+// and your max hit, after silverlight's (pvm_melee_damage), by its scripts' scale($x, 7, 6): the engine's scale(a, b, c)
+// is a × c / b, so 6/7 of each as rev 289 has it (a sixth more, as in 2005's own game, would be scale($x, 6, 7)).
+test('the Salve amulet on the undead: the server\'s scale on your melee roll and max hit, and only there (v3.7)', () => {
+  assert.deepEqual(RULES.undeadbane, { item: 'crystalshard_necklace', acc: [6, 7], max: [6, 7] });
+  assert.equal(EQUIPMENT.crystalshard_necklace.s, 'neck');
+  const melee = neck => ({ kind: 'melee', slots: { weapon: 'rune_scimitar', ...(neck ? { neck } : {}) }, mode: 1, levels: lv({ attack: 60, strength: 70, hitpoints: 70 }) });
+  const plain = C.vsNpc(melee(null), 'zombie_13'), salve = C.vsNpc(melee('crystalshard_necklace'), 'zombie_13');
+  assert.equal(C.npcOf('zombie_13').undead, true);
+  assert.equal(salve.off.max, Math.floor((plain.off.max * 6) / 7));
+  const roll = Math.floor((salve.you.attackRoll * 6) / 7), def = C.npcDefenceRoll(C.npcOf('zombie_13'), salve.you.type);
+  assert.ok(Math.abs(salve.off.p - C.hitChance(roll, def)) < 1e-12 && salve.off.p < plain.off.p);
+  // not on a monster that isn't undead, nor with Ranged
+  const giant = C.vsNpc(melee('crystalshard_necklace'), 'moss_giant_42'), giantPlain = C.vsNpc(melee(null), 'moss_giant_42');
+  assert.deepEqual([giant.off.max, giant.off.p], [giantPlain.off.max, giantPlain.off.p]);
+  const bow = s => C.vsNpc({ kind: 'ranged', slots: { weapon: 'magic_shortbow', ammo: 'rune_arrow', ...s }, mode: 1, levels: lv({ ranged: 70, hitpoints: 70 }) }, 'zombie_13');
+  assert.deepEqual([bow({ neck: 'crystalshard_necklace' }).off.max, bow({ neck: 'crystalshard_necklace' }).off.p], [bow({}).off.max, bow({}).off.p]);
+  // a melee special goes through the same procs: the dragon dagger's 115% max, then the Salve's
+  const dds = n => C.vsNpc({ ...melee(n), slots: { weapon: 'dragon_dagger', ...(n ? { neck: n } : {}) } }, 'zombie_13').special;
+  assert.equal(dds('crystalshard_necklace').max, Math.floor((dds(null).max * 6) / 7));
+  assert.ok(dds('crystalshard_necklace').p < dds(null).p);
 });

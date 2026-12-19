@@ -3,7 +3,7 @@
 //   node build-data.mjs <Content checkout> <LostHQ 2004 checkout>
 //
 // Sources (both are checked out from GitHub, nothing is fetched here):
-//   - Lost City's server content, LostCityRS/Content, branch 274 (MIT). Levels and
+//   - Lost City's server content, LostCityRS/Content, branch 289 (274 up to v3.6; MIT). Levels and
 //     XP come straight from the configs the game server runs, so the numbers are the
 //     game's own. XP is kept in tenths, the way the server stores it.
 //   - LostHQ/2004 (GPL-3.0): item_data.json for names and ids (shop values are
@@ -18,10 +18,14 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 
 const sharp = createRequire(import.meta.url)('sharp');   // from NODE_PATH / a global install
 
-const [CONTENT, LOSTHQ] = process.argv.slice(2);
+// (rev 289) and, if given, a checkout of LostCityRS/Markets: its pictures of items LostHQ hasn't drawn yet
+const [CONTENT, LOSTHQ, MARKETS] = process.argv.slice(2);
+// (the Content checkout's branch is the server's revision: 274, 289)
+const REV = (() => { try { return execFileSync('git', ['-C', CONTENT, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return '?'; } })();
 if (!CONTENT || !LOSTHQ) {
   console.error('usage: node build-data.mjs <LostCityRS/Content checkout> <LostHQ/2004 checkout>');
   process.exit(1);
@@ -70,6 +74,32 @@ const SERVER_OBJ = new Map();
   const objFiles = (await readdir(scripts(''), { recursive: true })).map(f => f.replace(/\\/g, '/')).filter(f => f.endsWith('.obj'))
     .sort((a, b) => Number(a.startsWith('_unpack')) - Number(b.startsWith('_unpack')));
   for (const f of objFiles) for (const b of (await readConfig(scripts(f))).values()) if (!SERVER_OBJ.has(b.name)) SERVER_OBJ.set(b.name, b);
+}
+// (rev 289) The items LostHQ hasn't got yet (the 2005 update's): the server's own name, examine, value and the rest, the
+// id from pack/obj.pack, a banknote from its item, the wear slot under LostHQ's name for it. No icon of LostHQ's: the
+// market's if it has one (below), else none.
+const SERVER_ITEMS = [];
+{
+  const ids = new Map((await readFile(join(CONTENT, 'pack/obj.pack'), 'utf8')).split('\n').map(l => l.trim().match(/^(\d+)=(\w+)$/)).filter(Boolean).map(m => [m[2], Number(m[1])]));
+  const WEAR = { back: 'cape', feet: 'feet', front: 'neck', hands: 'hands', hat: 'head', lefthand: 'shield', legs: 'legs', quiver: 'ammunition', righthand: 'weapon', ring: 'ring', torso: 'body' };
+  const cost = name => { const b = SERVER_OBJ.get(name); return b ? (b.props.cost != null ? Number(b.props.cost) : 1) : null; };
+  for (const [debugname, id] of ids) {
+    if (ITEM.has(debugname)) continue;
+    const cert = debugname.startsWith('cert_') ? debugname.slice(5) : null;
+    const b = SERVER_OBJ.get(cert || debugname);
+    if (!b?.props.name || (cert && !ids.has(cert))) continue;
+    const p = b.props;
+    if (p.wearpos && !WEAR[p.wearpos]) throw new Error(`items: ${debugname} is worn in a slot this script doesn't know (${p.wearpos})`);
+    const item = {
+      debugname, id, name: p.name, ...(p.desc && !cert ? { desc: p.desc } : {}), cost: cost(cert || debugname), members: p.members === 'yes', tradeable: p.tradeable !== 'no',
+      ...(cert || p.stackable === 'yes' ? { stackable: true } : {}), ...(p.dummyitem ? { dummyitem: p.dummyitem } : {}),
+      iops: cert ? { iop5: 'Drop' } : Object.fromEntries(Object.entries(p).filter(([k]) => /^iop\d$/.test(k))),
+      ...(!cert && p.wearpos ? { equipable_item: { wearpos: WEAR[p.wearpos] } } : {}), server: true,
+    };
+    itemList.push(item);
+    ITEM.set(debugname, item);
+    SERVER_ITEMS.push(debugname);
+  }
 }
 const serverCost = name => {
   const b = SERVER_OBJ.get(name);
@@ -1616,12 +1646,16 @@ async function cooking() {
         const base = mine.find(m => m.id === 'ck_cake') || (() => { throw new Error('cooking: the cake has to come before the chocolate cake'); })();
         expect('chocolate cake', [iced.takes, iced.gives].flat(), ['cake', 'chocolate_cake']);
         const level = levelIn(iced.body, 'a chocolate cake'), xp = fromScript(iced.body, /stat_advance\(cooking, (\d+)\)/, 'the XP for a chocolate cake');
-        if (!/\[opheldu,chocolate_bar\][\s\S]*?case cake : @make_chocolate_cake/.test(cakeScript) || !/\[opheldu,chocolate_dust\][\s\S]*?case cake : @make_chocolate_cake/.test(cakeScript)) throw new Error('cooking: chocolate no longer goes on a cake');
+        // (a trigger's own block: from its header to the next one)
+        const block = head => { const i = cakeScript.indexOf(head); if (i < 0) return ''; const j = cakeScript.indexOf('\n[', i + 1); return cakeScript.slice(i, j < 0 ? undefined : j); };
+        if (!/case cake : @make_chocolate_cake/.test(block('[opheldu,chocolate_bar]'))) throw new Error('cooking: a chocolate bar no longer goes on a cake');
+        // (rev 289: chocolate dust no longer does; Lost City dates it to 18 April 2005)
+        const dust = /case cake : @make_chocolate_cake/.test(block('[opheldu,chocolate_dust]'));
         check(key, 'level', row.level, level);
         check(key, 'xp', x10(row.xp), base.xp + xp);
         made[TABS[tab]].push(key);
         push({ id: `ck_${key}`, skill: 'cooking', group: TABS[tab], kind: 'xp', name: name(key), level, xp, in: { cake: 1, [need('chocolate_bar')]: 1 }, out: { [need(key)]: 1 },
-          note: `Chocolate goes on a baked cake: ${xp / 10} XP for that, on top of the ${base.xp / 10} for baking it. ${name('chocolate_dust')} can go on instead.` });
+          note: `Chocolate goes on a baked cake: ${xp / 10} XP for that, on top of the ${base.xp / 10} for baking it.${dust ? ` ${name('chocolate_dust')} can go on instead.` : ''}` });
       } else if (key === ferment[3]) {
         // wine: made by squeezing, the XP when it has fermented (or it goes bad)
         const level = levelIn(squeezed.body, 'wine'), xp = Number(ferment[4]);
@@ -2008,6 +2042,7 @@ async function thieving() {
 
   // ── Stalls ──
   const stalls = await rowsOf('configs/stalls/stealing.dbrow');
+  const SAILOR = await readFile(scripts('quests/quest_viking/scripts/viking_sailor.rs2'), 'utf8').catch(() => '');
   const steal = scriptBlocks(await readFile(dir('scripts/stalls/stealing.rs2'), 'utf8'));
   const STALLS = {
     'Bakery Stall': ['stealing_bakery_stall', 'th_stall_bakery', 'Bakery stall'], 'Tea Stall': ['stealing_tea_stall', 'th_stall_tea', 'Tea stall'],
@@ -2015,20 +2050,37 @@ async function thieving() {
     'Fur Stall (Rellekka)': ['stealing_viking_fur_stall', 'th_stall_fur_rellekka', 'Fur stall (Rellekka)'], 'Fish Stall (Rellekka)': ['stealing_viking_fish_stall', 'th_stall_fish_rellekka', 'Fish stall (Rellekka)'],
     'Silver Stall': ['stealing_silver_stall', 'th_stall_silver', 'Silver stall'], 'Spice Stall': ['stealing_spice_stall', 'th_stall_spice', 'Spice stall'], 'Gem Stall': ['stealing_gem_stall', 'th_stall_gem', 'Gem stall'],
   };
+  // (rev 289) The islands' stalls, Miscellania's and Etceteria's: not in LostHQ's calculator. Their thefts aren't
+  // gated, but the boat there is (viking_sailor.rs2: once The Fremennik Trials is done).
+  const STALLS_ADDED = {
+    stealing_misc_fish_market: ['th_stall_fish_misc', 'Fish stall (Miscellania)'], stealing_misc_veg_market: ['th_stall_veg_misc', 'Vegetable stall (Miscellania)'],
+    stealing_etc_fish_market: ['th_stall_fish_etc', 'Fish stall (Etceteria)'], stealing_etc_veg_market: ['th_stall_veg_etc', 'Vegetable stall (Etceteria)'],
+  };
   const stallRows = [], stolen = new Set();
+  const stallRow = (name, id, label, extra, islands) => {
+    const s = stalls.get(name);
+    const loot = every(s, 'loot').map(lootLine), total = num(s, 'loot_total');
+    if (loot.reduce((a, l) => a + l.n, 0) !== total) throw new Error(`thieving: ${name}'s chances don't add up`);
+    const quest = islands || gated(steal.get(`oploc2,${first(s, 'loc')[0]}`));
+    const out = lootOf(loot, total, true);
+    stallRows.push({ id, name: label, level: num(s, 'level'), xp: num(s, 'experience'), out, ...iconOf(loot, true), ...(quest ? { aside: 1 } : {}),
+      notes: [lootNote(loot, total, true), `Empty for about ${ticksText(num(s, 'respawn_ticks'))} after a theft.`, quest ? (islands ? 'On the islands: the boat there waits for The Fremennik Trials.' : FREMENNIK) : '', ...extra] });
+  };
   for (const [key, row] of Object.entries(calc.stalls)) {
     const [name, id, label] = STALLS[key] || [];
     const s = stalls.get(name);
     if (!s) throw new Error(`thieving: the calculator's ${key} is new, or the server has no stall for it`);
     stolen.add(name);
-    const loot = every(s, 'loot').map(lootLine), total = num(s, 'loot_total');
-    if (loot.reduce((a, l) => a + l.n, 0) !== total) throw new Error(`thieving: ${name}'s chances don't add up`);
-    const quest = gated(steal.get(`oploc2,${first(s, 'loc')[0]}`));
-    const out = lootOf(loot, total, true);
-    stallRows.push({ id, name: label, level: num(s, 'level'), xp: num(s, 'experience'), out, ...iconOf(loot, true), ...(quest ? { aside: 1 } : {}),
-      notes: [lootNote(loot, total, true), `Empty for about ${ticksText(num(s, 'respawn_ticks'))} after a theft.`, quest ? FREMENNIK : '', ...differs(key, row, num(s, 'level'), num(s, 'experience'))] });
+    stallRow(name, id, label, differs(key, row, num(s, 'level'), num(s, 'experience')), false);
   }
-  for (const name of stalls.keys()) if (!stolen.has(name)) throw new Error(`thieving: the server has a stall the calculator doesn't (${name}): look at it, then list it`);
+  for (const name of stalls.keys()) {
+    if (stolen.has(name)) continue;
+    const spec = STALLS_ADDED[name];
+    if (!spec) throw new Error(`thieving: the server has a stall the calculator doesn't (${name}): look at it, then list it`);
+    if (!/viking_complete/.test(SAILOR)) throw new Error("thieving: the boat to the islands no longer waits for The Fremennik Trials");
+    stallRow(name, spec[0], spec[1], [ADDED], true);
+    thievingNotes.push(`${spec[1]}: level ${num(stalls.get(name), 'level')}, ${num(stalls.get(name), 'experience') / 10} XP on the server; not in LostHQ's calculator (added)`);
+  }
   if (!Object.keys(STALLS).some(k => /Rellekka/.test(k) && stallRows.find(r => r.name === STALLS[k][2]).aside)) throw new Error("thieving: Rellekka's stalls no longer wait for their quest");
   // The ogres' rock cake stall has its own script, and no chance of anything but a cake.
   const cakes = scriptBlocks(await readFile(scripts('areas/area_yanille/scripts/ogre_trader.rs2'), 'utf8')).get('oploc1,rockcounter_withcakes') || '';
@@ -2037,6 +2089,29 @@ async function thieving() {
   stallRows.push({ id: 'th_stall_rockcake', name: `${ITEM.get(cake.item).name} stall`, ...cakeStall, out: lootOf([cake], 1, true), icon: cake.item,
     notes: [lootNote([cake], 1, true), `Empty for about ${ticksText(fromScript(cakes, /loc_change\(empty_rock_cake_counter, (\d+)\)/, 'how long the rock cake stall stays empty'))} after a theft.`, "In Gu'Tanoth, the ogres' city.", ADDED] });
   thievingNotes.push(`${ITEM.get(cake.item).name} stall: level ${cakeStall.level}, ${cakeStall.xp / 10} XP on the server; not in LostHQ's calculator (added)`);
+  // (rev 289) Ape Atoll's market (Monkey Madness): five stalls with their own script, each theft one of its things
+  // (random(3)). Stolen as yourself, not in a greegree, and out of Padulah's sight; never in a fight.
+  const aa = await readFile(scripts('quests/quest_mm/scripts/aa_market.rs2'), 'utf8');
+  const AA_SWITCH = `def_int $rand = random(3); switch_loc(loc_type) { case mm_stall_crafting : if($rand = 2) $reward = chisel; else if($rand = 1) $reward = necklace_mould; else $reward = ring_mould; case mm_stall_general : if($rand = 2) $reward = hammer; else if($rand = 1) $reward = pot_empty; else $reward = tinderbox; case mm_stall_magic : if($rand = 2) $reward = airrune; else if($rand = 1) $reward = earthrune; else $reward = firerune; case mm_stall_scimitar : if($rand = 0) $reward = steel_scimitar; else $reward = iron_scimitar; case default : $reward = banana; }`;
+  if (!aa.replace(/\s+/g, ' ').includes(AA_SWITCH) || !/if\(~mm_wearing_greegree = true\) \{\s*mes\("You wouldn't like to blow your cover/.test(aa)
+    || !/stat_advance\(thieving, \$experience\);/.test(aa) || !/loc_change\(mm_desk, \$respawn_ticks\);/.test(aa)) throw new Error("thieving: Ape Atoll's stalls no longer read the way this script knows");
+  const AA = {
+    mm_stall_food: ['th_stall_aa_food', 'Food stall (Ape Atoll)', [['banana', 1]]],
+    mm_stall_general: ['th_stall_aa_general', 'General stall (Ape Atoll)', [['hammer', 1], ['pot_empty', 1], ['tinderbox', 1]]],
+    mm_stall_crafting: ['th_stall_aa_crafting', 'Crafting stall (Ape Atoll)', [['chisel', 1], ['necklace_mould', 1], ['ring_mould', 1]]],
+    mm_stall_magic: ['th_stall_aa_magic', 'Magic stall (Ape Atoll)', [['airrune', 1], ['earthrune', 1], ['firerune', 1]]],
+    mm_stall_scimitar: ['th_stall_aa_scimitar', 'Scimitar stall (Ape Atoll)', [['steel_scimitar', 1], ['iron_scimitar', 2]]],
+  };
+  const aaStalls = [...aa.matchAll(/^\[oploc2,(mm_stall_\w+)\]\s*@attempt_steal_aa_stall\((\d+), \d+, \d+, (\d+), (\d+)\);/gm)];
+  if (aaStalls.length !== Object.keys(AA).length || aaStalls.some(m => !AA[m[1]])) throw new Error("thieving: Ape Atoll's stalls have changed: look at them, then list them");
+  for (const [, loc, level, xp, respawn] of aaStalls) {
+    const [id, label, list] = AA[loc];
+    const loot = list.map(([item, n]) => ({ item: need(item), min: 1, max: 1, n })), total = 3;
+    stallRows.push({ id, name: label, level: Number(level), xp: Number(xp), out: lootOf(loot, total, true), ...iconOf(loot, true), aside: 1,
+      notes: [lootNote(loot, total, true), `Empty for about ${ticksText(Number(respawn))} after a theft.`,
+        "On Ape Atoll: during Monkey Madness, or after it through Daero (once you've taken his training). As yourself, not in a greegree, out of Padulah's sight.", ADDED] });
+    thievingNotes.push(`${label}: level ${level}, ${Number(xp) / 10} XP on the server; not in LostHQ's calculator (added)`);
+  }
   group('Stalls', stallRows);
 
   // ── Chests ──
@@ -2127,12 +2202,14 @@ async function thieving() {
 
   // Every script that gives Thieving XP is one of these, or looked at and left out.
   const USED = ['skill_thieving/scripts/thieving.rs2', 'skill_thieving/scripts/chest/trapped_chest.rs2', 'skill_thieving/scripts/doors/locked_door.rs2',
-    'quests/quest_itexam/scripts/digsite_workman.rs2', 'areas/area_yanille/scripts/ogre_trader.rs2'];
+    'quests/quest_itexam/scripts/digsite_workman.rs2', 'areas/area_yanille/scripts/ogre_trader.rs2', 'quests/quest_mm/scripts/aa_market.rs2'];
   const LEFT_OUT = {
     'quests/quest_arena/scripts/quest_arena.rs2': 'a quest reward', 'quests/quest_biohazard/scripts/quest_biohazard.rs2': 'a quest reward', 'quests/quest_desertrescue/scripts/irena.rs2': 'a quest reward',
     'quests/quest_hazeelcult/scripts/quest_hazeelcult.rs2': 'a quest reward', 'quests/quest_totem/scripts/quest_totem.rs2': 'a quest reward', 'quests/quest_viking/scripts/quest_viking.rs2': 'a quest reward',
     'quests/quest_legends/scripts/quest_legends.rs2': "Legends' Quest's own locks", 'quests/quest_upass/scripts/quest_upass.rs2': "the Underground Pass's cages",
     '_test/scripts/cheats/cheat_maxme.rs2': 'a test cheat', '_test/scripts/debug/debug_quests.rs2': 'a test cheat',
+    // (rev 289, Monkey Madness)
+    'quests/quest_mm/scripts/mm_jail.rs2': "Ape Atoll's jail door (1.5 XP a lock picked)", 'quests/quest_mm/scripts/mm_zoo_monkey.rs2': 'a monkey set free (once)',
   };
   for (const file of await everyScript()) {
     if (USED.includes(file) || LEFT_OUT[file]) continue;
@@ -2487,6 +2564,8 @@ async function agility() {
     'quests/quest_viking/scripts/quest_viking.rs2': 'a quest reward', 'quests/quest_desertrescue/scripts/irena.rs2': 'a quest reward', 'quests/quest_grandtree/scripts/quest_grandtree.rs2': 'a quest reward',
     'quests/quest_regicide/scripts/quest_regicide.rs2': 'a quest reward', 'quests/quest_upass/scripts/quest_upass.rs2': 'a quest reward',
     '_test/scripts/cheats/cheat_maxme.rs2': 'a test cheat', '_test/scripts/debug/debug_quests.rs2': 'a test cheat',
+    // (rev 289)
+    'quests/quest_troll_love/scripts/quest_troll_love.rs2': 'a quest reward', 'areas/area_karamja/scripts/karam_dungeon.rs2': "the Karamja Dungeon's shortcuts",
   };
   const HELPERS = ['skill_agility/scripts/agility.rs2'];      // (what the obstacles call to move you and give their XP)
   const gives = text => /stat_advance\(agility, (?!0\))|~agility_force_move\([1-9]|~agility_climb_up\([1-9]/.test(text);
@@ -2534,6 +2613,10 @@ async function prayer() {
     ...Object.fromEntries(['tbwt_burnt_jogre_bones', 'tbwt_burnt_jogre_bones_in_raw_karambwanji_paste', 'tbwt_burnt_jogre_bones_in_cooked_karambwanji_paste', 'tbwt_burnt_jogre_bones_marinated_in_karambwanji',
       'tbwt_jogre_bones_in_raw_karambwanji_paste', 'tbwt_jogre_bones_in_cooked_karambwanji_paste', 'tbwt_jogre_bones_marinated_in_karambwanji']
       .map(k => [k, 'the jogre bones Tai Bwo Wannai Trio has you burn, paste and marinate (16 to 18 XP, and not to be traded)'])),
+    // (rev 289) Ape Atoll's: dropped by its monkeys for Zooknock's greegrees, not to be traded
+    ...Object.fromEntries(['mm_small_ninja_monkey_bones', 'mm_medium_ninja_monkey_bones', 'mm_normal_gorilla_monkey_bones', 'mm_bearded_gorilla_monkey_bones',
+      'mm_small_zombie_monkey_bones', 'mm_large_zombie_monkey_bones', 'mm_skeleton_bones']
+      .map(k => [k, "Ape Atoll's monkey and skeleton bones, for Zooknock's greegrees (3 to 20 XP, and not to be traded)"])),
   };
   const rows = [];
   for (const [key, xp] of Object.entries(calc)) {
@@ -2706,14 +2789,19 @@ async function magic() {
   const castBlock = pvm.get('proc,pvm_spell_cast') || '', usual = pvm.get('proc,pvm_default_spell') || '', hit = pvm.get('proc,pvm_spell_success') || '';
   if (!castBlock.includes('~give_spell_xp($spell_data)') || !castBlock.includes('~delete_spell_runes($spell_data)')) throw new Error("magic: a combat spell's cast no longer gives its XP");
   if (!(usual.indexOf('~pvm_spell_cast($spell_data)') >= 0 && usual.indexOf('~pvm_spell_cast($spell_data)') < usual.indexOf('~player_npc_hit_roll(^magic_style)'))) throw new Error('magic: a combat spell now rolls to hit before it gives its XP');
-  if (!/\$damage = randominc\(~npc_max_dealt\(\$maxhit, \$spell\)\)/.test(hit) || !/~give_combat_experience\(\$damagestyle, \$damage_capped/.test(hit)) throw new Error("magic: can't read what a hit gives");
+  // (rev 289: a hit's damage is pvm_combat_damage.rs2's pvm_magic_damage, the cap and the chaos gauntlets with it)
+  const magicDamage = scriptBlocks(await read('skill_combat/scripts/player/pvm_combat_damage.rs2').catch(() => '')).get('proc,pvm_magic_damage') || '';
+  const hit274 = /\$damage = randominc\(~npc_max_dealt\(\$maxhit, \$spell\)\)/.test(hit);
+  const hit289 = /def_int \$damage = ~pvm_magic_damage\(\$spell, \$maxhit\);/.test(hit) && /\$maxhit = min\(\$maxhit, npc_param\(max_dealt\)\);\s*def_int \$damage = randominc\(\$maxhit\);/.test(magicDamage);
+  if (!(hit274 || hit289) || !/~give_combat_experience\(\$damagestyle, \$damage_capped/.test(hit)) throw new Error("magic: can't read what a hit gives");
   const combat = await read('skill_combat/scripts/combat.rs2');
   if (!/def_int \$base = multiply\(\$damage, 10\)/.test(combat)) throw new Error("magic: can't read the XP a point of damage gives");
   const perDamage = fromScript(combat, /\} else \{\s*switch_int\(\$damagestyle\)[\s\S]*?case \^style_magic_normal :\s*stat_advance\(magic, scale\(\$multiplier, 1000, scale\((\d+), 100, \$base\)\)\)/, 'the Magic XP a point of damage gives') / 10;      // in tenths of XP a point
   if (perDamage !== 20) throw new Error(`magic: a point of damage is ${perDamage / 10} XP now, not 2`);
   // Chaos gauntlets: 3 more on a bolt spell's max hit.
   const maxScript = scriptBlocks(await read('skill_combat/scripts/pvp/pvp_magic.rs2')).get('proc,magic_spell_maxhit') || '';
-  const gaunt = maxScript.match(/inv_total\(worn, (\w+)\) > 0 & \$spell >= \^(\w+) & \$spell <= \^(\w+)\) \{\s*\$maxhit = add\(\$maxhit, (\d+)\)/);
+  const GAUNT = /inv_total\(worn, (\w+)\) > 0 & \$spell >= \^(\w+) & \$spell <= \^(\w+)\) \{\s*\$maxhit = add\(\$maxhit, (\d+)\)/;
+  const gaunt = maxScript.match(GAUNT) || magicDamage.match(GAUNT);
   if (!gaunt) throw new Error("magic: can't read what chaos gauntlets do");
   const boosted = key => constants.get(key) >= constants.get(gaunt[2]) && constants.get(key) <= constants.get(gaunt[3]);
   // What a spell can't be cast on twice: a weakened target, a held one.
@@ -2772,7 +2860,8 @@ async function magic() {
 
   // ── The rows ──
   // Where the server and the calculator differ: "<name>: <what the calculator says>, not <the server's>".
-  const KNOWN = new Set(['Crumble Undead: 24.5 XP, not 49', 'Enfeeble: 89 XP, not 83', 'Entangle: 90 XP, not 89', 'Stun: 80 XP, not 90',
+  // (rev 289: Crumble Undead's 24.5 XP, as LostHQ's calculator has it: no longer a difference)
+  const KNOWN = new Set(['Enfeeble: 89 XP, not 83', 'Entangle: 90 XP, not 89', 'Stun: 80 XP, not 90',
     'Falador Teleport: 47 XP, not 48', 'Charge Water Orb: 56 XP, not 66']);
   const ADDED_SPELLS = { trollheim_teleport: 'Trollheim Teleport' };
   const differs = (c, sp) => {
@@ -3315,7 +3404,9 @@ async function combat() {
   const count = key => [...world.get(key)].reduce((a, o) => a + placed.get(o), 0);
   const leftOut = { tutorial: [], hidden: [], events: [], nowhere: [], scripted: [], forms: [] };
   const rows = new Map();           // "name|level|hp" -> row
-  const rowKey = b => `${b.props.name}|${Number(b.props.vislevel)}|${Number(b.props.hitpoints)}`;
+  // (rev 289: the name's case aside, as Karamja's two "Wild Dog"/"Wild dog" are one monster: the fewer capitals win)
+  const rowKey = b => `${b.props.name.toLowerCase()}|${Number(b.props.vislevel)}|${Number(b.props.hitpoints)}`;
+  const caps = t => (t.match(/[A-Z]/g) || []).length;
   const shapes = [];                // [the row it's counted in, its own name]
   for (const b of attackable) {
     const name = b.props.name, hp = Number(b.props.hitpoints);
@@ -3327,6 +3418,7 @@ async function combat() {
     const level = Number(b.props.vislevel);
     const row = rows.get(rowKey(b)) || rows.set(rowKey(b), { name, level, hp, keys: [], from: new Set(), bones: new Map(), mult: new Set(), notes: new Set(), specials: [] }).get(rowKey(b));
     row.keys.push(b.name);
+    if (caps(name) < caps(row.name)) row.name = name;
     for (const o of world.get(b.name)) row.from.add(o);
     const bones = bonesOf(b.name);
     if (bones !== lhqBonesOf(b.name)) bonesDiffer.add(`${name} (level ${level}, ${b.name}): ${bones || 'nothing'}, LostHQ ${lhqBonesOf(b.name) || 'nothing'}`);
@@ -3355,7 +3447,9 @@ async function combat() {
     if (l.name === b.props.name && String(l.hitpoints) === b.props.hitpoints && String(l.vislevel) === b.props.vislevel) { same++; continue; }
     combatNotes.push(`${b.props.name} (${b.name}): level ${b.props.vislevel}, ${b.props.hitpoints} hitpoints on the server; LostHQ's data says ${l.name}, level ${l.vislevel}, ${l.hitpoints} (the server's are used)`);
   }
-  const KNOWN_DIFFERENCES = 2;      // two skeletons' levels and hitpoints, swapped in LostHQ's data
+  // two skeletons' levels and hitpoints, swapped in LostHQ's data; (rev 289) the ice giant's level 53 (49 in 274), and
+  // the two bunnies' level 2 (hidden in 274)
+  const KNOWN_DIFFERENCES = 5;
   if (combatNotes.length !== KNOWN_DIFFERENCES) throw new Error(`combat: ${combatNotes.length} monsters differ from LostHQ's data, not ${KNOWN_DIFFERENCES}: look at them\n  ${combatNotes.join('\n  ')}`);
   // The same name and level with different hitpoints: the name says which.
   const twins = new Map();
@@ -3386,7 +3480,7 @@ async function combat() {
     };
   });
   const ids = new Set(monsters.map(m => m.id));
-  if (ids.size !== monsters.length) throw new Error('combat: two monsters got the same id');
+  if (ids.size !== monsters.length) throw new Error(`combat: two monsters got the same id: ${monsters.map(m => m.id).filter((id, i, all) => all.indexOf(id) !== i).join(', ')}`);
   // (for the NPC database: the NPCs each monster is, with how many of each the world has)
   const sorted = [...rows.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name) || a.hp - b.hp);
   sorted.forEach((r, i) => {
@@ -3450,7 +3544,11 @@ let rangedGear;
   const attack = scriptBlocks(await text('skill_combat/scripts/player/player_ranged.rs2'));
   const shot = attack.get('label,player_ranged_attack') || '', use = attack.get('proc,player_ranged_use_weapon') || '', drop = attack.get('proc,ranged_dropammo_npc') || '', check = attack.get('proc,player_ranged_check_ammo') || '';
   need(shot, /if \(~player_npc_hit_roll\(%damagetype\) = true\)/, 'a shot\'s hit roll');
-  need(shot, /\$damage = randominc\(~npc_max_dealt\(\$maxhit, 0\)\);/, 'a hit\'s damage');
+  // (rev 289: pvm_combat_damage.rs2's pvm_ranged_damage rolls it, the monster's cap with it; garlic on Count Draynor and holy
+  // water on demons aside)
+  const rangedDamage = scriptBlocks(await text('skill_combat/scripts/player/pvm_combat_damage.rs2').catch(() => '')).get('proc,pvm_ranged_damage') || '';
+  const capIn289 = /\$maxhit = min\(\$maxhit, npc_param\(max_dealt\)\);\s*return\(randominc\(\$maxhit\)\);/.test(rangedDamage);
+  if (!/\$damage = randominc\(~npc_max_dealt\(\$maxhit, 0\)\);/.test(shot) && !(/\$damage = ~pvm_ranged_damage\(%com_maxhit\);/.test(shot) && capIn289)) need('', /x/, 'a hit\'s damage');
   need(shot, /~player_ranged_use_weapon\(\$rhand, \$ammo\)/, 'the ammo a shot uses');
   need(shot, /if \(%damagestyle = \^style_ranged_rapid\) \{\s*%action_delay = sub\(%action_delay, 1\);/, 'Rapid\'s tick');
   need(use, /case weapon_bow, weapon_crossbow :[^]*?~ranged_dropammo_npc\(\$ammo,[^]*?case weapon_thrown, weapon_javelin :[^]*?~ranged_dropammo_npc\(\$ammo,/, 'the ammo a bow or a thrown weapon uses');
@@ -3476,7 +3574,7 @@ let rangedGear;
   const npcCombat = scriptBlocks(await text('skill_combat/scripts/npc/npc_combat.rs2'));
   need(npcCombat.get('proc,npc_defence_roll_specific') || '', /def_int \$effective_defence = ~combat_effective_stat\(npc_stat\(\$stat\), 100\);[^]*?\$effective_defence = add\(\$effective_defence, 9\);[^]*?~combat_stat\(\$effective_defence, \$defencebonus\)/, 'a monster\'s defence roll');
   need(npcCombat.get('proc,npc_combat_defencebonus') || '', /case \^ranged_style : return\(npc_param\(rangedefence\)\);/, 'a monster\'s ranged defence');
-  need(npcCombat.get('proc,npc_max_dealt') || '', /return \(min\(\$maxhit, npc_param\(max_dealt\)\)\);/, 'npc_max_dealt');
+  if (!capIn289) need(npcCombat.get('proc,npc_max_dealt') || '', /return \(min\(\$maxhit, npc_param\(max_dealt\)\)\);/, 'npc_max_dealt');
   // (a monster whose NPC caps what a hit does to it: max_dealt. Salarin the twisted's is 0: Ranged does it no damage)
   const capped = {};
   for (const m of monsters) {
@@ -3561,9 +3659,16 @@ async function npcLoot() {
   const asBanked = obj => (herbOfUnid.has(obj) && unidHerbs.item ? unidHerbs.item : obj);
   // A drop entry: [item, count] (count a number or [lo, hi]), [item, count, 'noted'] for a
   // noted drop (counted as the item: it is one in a bank), or ['~table']
+  // (rev 289) The metal dragons drop "bolts", the look of a stack of 5 bolts and an item of its own on the server, named
+  // Bolts: counted as the bolts it looks like (the only drop of a stack's look; any other stops the build)
+  const STACK_OF = new Map([...SERVER_OBJ.values()].flatMap(b => Object.entries(b.props).filter(([k]) => /^count\d+$/.test(k)).map(([, v]) => [v.split(',')[0], b.name])));
   const entry = k => {
     if (k.startsWith('~')) return [k];
-    const [obj, n] = [k.slice(0, k.lastIndexOf('*')), k.slice(k.lastIndexOf('*') + 1)];
+    let [obj, n] = [k.slice(0, k.lastIndexOf('*')), k.slice(k.lastIndexOf('*') + 1)];
+    if (STACK_OF.has(obj)) {
+      if (obj !== 'bolts') throw new Error(`npc loot: ${obj} is dropped, the look of a stack of ${STACK_OF.get(obj)}: look at it, then list it`);
+      obj = STACK_OF.get(obj);
+    }
     if (!ITEM.has(obj)) throw new Error(`npc loot: ${obj} is dropped, and not in item_data.json`);
     const count = n.includes('-') ? n.split('-').map(Number) : Number(n);
     if (obj.startsWith('cert_') && ITEM.has(obj.slice(5))) return [obj.slice(5), count, 'noted'];
@@ -3751,7 +3856,7 @@ async function npcLoot() {
   // (quest items LostHQ lists that only drop during a quest; tables it lacks: thrower and spectator
   // trolls, the vampire; rows it has otherwise: guards' iron dagger, chaos druids' two herbs at once,
   // the hard clue's staffs swapped, the tribesman's cleaning cloth; death drops the server has otherwise)
-  const KNOWN_LOOT_DIFFERENCES = 43;
+  const KNOWN_LOOT_DIFFERENCES = 64;     // (rev 289: 22 new NPCs LostHQ hasn't got, and one no longer different)
   lootNotes.unshift(`${monsters.length} monsters, ${Object.keys(out.tables).length} different drop tables; ${differs.length} NPCs whose drops differ from LostHQ's database (the server's are used): ${differs.join('; ')}`);
   if (differs.length !== KNOWN_LOOT_DIFFERENCES) lootNotes.push(`(KNOWN_LOOT_DIFFERENCES is ${KNOWN_LOOT_DIFFERENCES}, there are ${differs.length})`);
   // Every item dropped, as the bank counts it
@@ -3810,17 +3915,52 @@ const names = [...used].filter(k => !virtualItems[k] && !chargeItems[k]).map(nee
 const PER_ROW = 16, SIZE = 32;
 const sheetMeta = await sharp(join(LOSTHQ, 'img/item_spritesheet.png')).metadata();
 const sheet = await sharp(join(LOSTHQ, 'img/item_spritesheet.png')).ensureAlpha().raw().toBuffer();
+const sheetCells = (sheetMeta.width / SIZE) * (sheetMeta.height / SIZE);
+// (rev 289) Pictures of the items LostHQ hasn't drawn: the market's (public/img/items/<slug>.webp), the game's own icons
+// drawn brighter, put back to LostHQ's brightness by the average of what each value is on the icons both have. For
+// the planner to show only: the bank reader keeps to LostHQ's.
+const EXTRA_ICONS = new Map();          // id -> 32x32 RGBA
+if (MARKETS && SERVER_ITEMS.length) {
+  const { existsSync } = await import('node:fs');
+  const webp = slug => join(MARKETS, 'public/img/items', `${slug}.webp`);
+  const raw = async file => (await sharp(file).ensureAlpha().resize(SIZE, SIZE, { kernel: 'nearest' }).raw().toBuffer());
+  const sum = new Float64Array(256), n = new Float64Array(256);
+  for (const it of itemList) {
+    if (it.server || it.id >= sheetCells || !existsSync(webp(it.debugname))) continue;
+    const m = await raw(webp(it.debugname)), sx = (it.id % 64) * SIZE, sy = Math.floor(it.id / 64) * SIZE;
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+      const a = ((sy + y) * sheetMeta.width + sx + x) * 4, b = (y * SIZE + x) * 4;
+      if (!sheet[a + 3] || !m[b + 3]) continue;
+      for (let c = 0; c < 3; c++) { sum[m[b + c]] += sheet[a + c]; n[m[b + c]]++; }
+    }
+  }
+  const table = new Uint8Array(256);
+  let last = 0;
+  for (let v = 0; v < 256; v++) { if (n[v]) last = Math.max(last, Math.round(sum[v] / n[v])); table[v] = last; }
+  for (const slug of SERVER_ITEMS) {
+    if (slug.startsWith('cert_') || !existsSync(webp(slug))) continue;
+    const px = await raw(webp(slug));
+    for (let i = 0; i < SIZE * SIZE; i++) if (px[i * 4 + 3]) { for (let c = 0; c < 3; c++) px[i * 4 + c] = table[px[i * 4 + c]]; px[i * 4 + 3] = 255; } else px.fill(0, i * 4, i * 4 + 4);
+    EXTRA_ICONS.set(ITEM.get(slug).id, px);
+  }
+  console.log(`market pictures: ${EXTRA_ICONS.size} of ${SERVER_ITEMS.filter(s => !s.startsWith('cert_')).length} items LostHQ hasn't drawn`);
+}
+// An item's icon: LostHQ's, or the market's for one LostHQ hasn't drawn, or nothing (all clear)
+const iconRGBA = id => {
+  if (EXTRA_ICONS.has(id)) return EXTRA_ICONS.get(id);
+  const px = Buffer.alloc(SIZE * SIZE * 4);
+  if (id >= sheetCells) return px;
+  const sx = (id % 64) * SIZE, sy = Math.floor(id / 64) * SIZE;
+  for (let y = 0; y < SIZE; y++) sheet.copy(px, y * SIZE * 4, ((sy + y) * sheetMeta.width + sx) * 4, ((sy + y) * sheetMeta.width + sx + SIZE) * 4);
+  return px;
+};
 // (after the items: the icons of spells, which aren't items. A method's sprite is its cell here.)
 const rows = Math.ceil((names.length + spellSprites.length) / PER_ROW);
 const atlas = Buffer.alloc(PER_ROW * SIZE * rows * SIZE * 4);
 names.forEach((name, n) => {
-  const id = ITEM.get(name).id;
-  const sx = (id % 64) * SIZE, sy = Math.floor(id / 64) * SIZE;
+  const px = iconRGBA(ITEM.get(name).id);
   const dx = (n % PER_ROW) * SIZE, dy = Math.floor(n / PER_ROW) * SIZE;
-  for (let y = 0; y < SIZE; y++) {
-    const from = ((sy + y) * sheetMeta.width + sx) * 4;
-    sheet.copy(atlas, ((dy + y) * PER_ROW * SIZE + dx) * 4, from, from + SIZE * 4);
-  }
+  for (let y = 0; y < SIZE; y++) px.copy(atlas, ((dy + y) * PER_ROW * SIZE + dx) * 4, y * SIZE * 4, (y + 1) * SIZE * 4);
 });
 // Spell icons: the client's own sheets (sprites/magicon.png and magicon2.png,
 // in cells of the size their .opt gives, magenta where there's nothing), each
@@ -3873,13 +4013,8 @@ const iconSheet = await stamped('items.png', await sharp(atlas, { raw: { width: 
 // look and another name, each is its own item, and the screenshot review asks
 // which a stack is. Their icons are a second sheet (items-more.png), which a page
 // only loads once it shows one of them.
-const iconPx = id => {
-  const sx = (id % 64) * SIZE, sy = Math.floor(id / 64) * SIZE, px = Buffer.alloc(SIZE * SIZE * 4);
-  for (let y = 0; y < SIZE; y++) sheet.copy(px, y * SIZE * 4, ((sy + y) * sheetMeta.width + sx) * 4, ((sy + y) * sheetMeta.width + sx + SIZE) * 4);
-  return px;
-};
+const iconPx = iconRGBA;
 const hasOutline = px => { let n = 0; for (let i = 0; i < SIZE * SIZE; i++) if (px[i * 4 + 3] && !px[i * 4] && !px[i * 4 + 1] && px[i * 4 + 2] === 1) n++; return n >= 8; };
-const sheetCells = (sheetMeta.width / SIZE) * (sheetMeta.height / SIZE);
 const lookKey = (id, name) => `${iconPx(id).toString('base64')}|${name}`;
 // (the scrolls the clues a kill can give borrow their icon from: not bank items themselves)
 const clueReps = new Set(Object.values(clueItems).map(([rep]) => rep));
@@ -3906,8 +4041,10 @@ const extras = [];
     // (every unidentified herb is "Herb" in-game: the one Unid herb, whatever its icon, as before)
     if (slug.startsWith('unidentified_') && it.name === ITEM.get(unidHerbs.item).name) continue;
     const cfg = SERVER_OBJ.get(slug);
-    if (!cfg || cfg.props.certtemplate || it.id >= sheetCells) continue;
-    if (!hasOutline(iconPx(it.id))) continue;
+    if (!cfg || cfg.props.certtemplate) continue;
+    // (rev 289: the server's new items, by name, with the market's picture or none; not what interfaces use)
+    if (it.server) { if (!it.desc || /^mm_reinit/.test(cfg.props.category || '')) continue; }
+    else if (it.id >= sheetCells || !hasOutline(iconPx(it.id))) continue;
     const key = lookKey(it.id, it.name);
     if (takenLooks.has(key) || looks.has(key)) continue;
     looks.set(key, slug);
@@ -3926,6 +4063,11 @@ for (const slug of extras) banked.add(slug);
 // (and every item of the planner's: up to v3.0 not what only Thieving and Agility name, nor tools)
 for (const slug of names) if (!clueReps.has(slug)) banked.add(slug);
 
+// (rev 289) The ice giant's level is 53 now (49 in 274), and Lumbridge's rooster has a twin: ids saved by v3.7.0 and
+// before still find them. (Only those that fit: the old id gone, the new one there.)
+const monsterAliases = Object.fromEntries(Object.entries({ ice_giant_49: 'ice_giant_53', rooster_2: 'rooster_2_7' })
+  .filter(([from, to]) => !monsters.some(m => m.id === from) && monsters.some(m => m.id === to)));
+
 // ── gamedata.js ────────────────────────────────────────────────────────────
 const items = {};
 names.forEach((name, n) => {
@@ -3943,6 +4085,9 @@ names.forEach((name, n) => {
     ...(i.tradeable === true ? {} : { untradeable: 1 }),
     ...(noAlchemy(name) ? { noAlch: 1 } : {}),
     ...(fixedPrices[name] != null ? { gp: fixedPrices[name] } : {}),
+    // (rev 289: an item no one has drawn yet, LostHQ or the market: its cell is clear, and screenshots can't read it;
+    // one only the market has drawn (mpic): its picture is shown, but screenshots don't read it either)
+    ...(i.server ? EXTRA_ICONS.has(i.id) ? { mpic: 1 } : { nopic: 1 } : {}),
     icon: n,
   };
 });
@@ -3961,12 +4106,19 @@ for (const [slug, [rep, name]] of Object.entries(clueItems)) {
 // (Coins have an icon for each size of stack: those stay "Coins".) A new pair
 // without a rule here stops the build, so a list never shows two of one name.
 {
-  const SAME_NAME = [[/top$/, 'top'], [/bottom$/, 'bottom'], [/^blue/, 'blue'], [/^black/, 'black'], [/(\d)$/, m => m[1]], [/^shellround/, 'round'], [/^shellpoint/, 'pointed']];
+  // (rev 289: Ape Atoll's skeletons leave "Bones" of their own, for Zooknock)
+  const SAME_NAME = [[/top$/, 'top'], [/bottom$/, 'bottom'], [/^blue/, 'blue'], [/^black/, 'black'], [/(\d)$/, m => m[1]], [/^shellround/, 'round'], [/^shellpoint/, 'pointed'],
+    [/^mm_skeleton_bones$/, 'Ape Atoll'],
+    // (and its monkeys theirs, by kind: Karamja's keep "Monkey bones")
+    [/^mm_(small_ninja|medium_ninja|normal_gorilla|bearded_gorilla|small_zombie|large_zombie)_monkey_bones$/, m => m[1].replace('_', ' ')]];
   const byName = new Map();
   for (const [slug, it] of Object.entries(items)) if (!/^coins(_\d+)?$/.test(slug)) byName.set(it.name, [...(byName.get(it.name) || []), slug]);
   for (const [name, slugs] of byName) {
     if (slugs.length < 2) continue;
+    // (one of them may keep the name as it is: the others all have a rule)
+    const plain = slugs.filter(slug => !SAME_NAME.some(([re]) => re.test(slug)));
     for (const slug of slugs) {
+      if (plain.length === 1 && slug === plain[0]) continue;
       const rule = SAME_NAME.find(([re]) => re.test(slug));
       if (!rule) throw new Error(`Items ${slugs.join(', ')} are all named "${name}": add a rule to SAME_NAME`);
       const m = slug.match(rule[0]);
@@ -3990,6 +4142,7 @@ for (const [slug, v] of Object.entries(chargeItems)) {
       ...(cfg.members === 'yes' ? { members: 1 } : {}),
       ...(cfg.tradeable === 'no' || cfg.tradeable === 'false' ? { untradeable: 1 } : {}),
       ...(noAlchemy(slug) ? { noAlch: 1 } : {}),
+      ...(i.server ? EXTRA_ICONS.has(i.id) ? { mpic: 1 } : { nopic: 1 } : {}),
       icon: n, more: 1,
     };
   });
@@ -4027,7 +4180,7 @@ for (const [slug, it] of Object.entries(items)) {
   if (k >= 0 && KINDS[k] !== 'Other') it.k = k;
 }
 const out = `// Generated by build-data.mjs. Do not edit by hand; change the script and re-run it.
-// Levels and XP come from Lost City's server content (LostCityRS/Content, rev 274, MIT);
+// Levels and XP come from Lost City's server content (LostCityRS/Content, rev ${REV}, MIT);
 // XP is in tenths, like the server keeps it. Item names, ids and shop values are from
 // LostHQ's item database (GPL-3.0). From Crafting on (Mining, Smithing, Fishing, Cooking,
 // Thieving, Agility, Prayer, Magic) the rows are those of LostHQ's calculators (GPL-3.0),
@@ -4096,7 +4249,7 @@ const out = `// Generated by build-data.mjs. Do not edit by hand; change the scr
 // with charge is what a worn item gives while it lasts (a ring of forging's 140
 // bars): a step on the way turns the item into them, so plans count whole rings.
 
-export const GAME_REVISION = 274;
+export const GAME_REVISION = ${JSON.stringify(Number(REV) || REV)};
 export const ICON_SIZE = ${SIZE};
 export const ICONS_PER_ROW = ${PER_ROW};
 // The icon sheet these positions are for: its address, with a stamp of its
@@ -4149,6 +4302,10 @@ export const CHOICES = ${JSON.stringify(choices, null, 2)};
 export const MONSTERS = [
 ${monsters.map(m => '  ' + JSON.stringify(m)).join(',\n')},
 ];
+
+// (rev 289) Ids that changed with the revision (an id is a monster's name and level, its hitpoints too for a twin):
+// one saved before (a Slayer goal, the DPS tab's monster, a page's address) is read as its new one.
+export const MONSTER_ALIASES = ${JSON.stringify(monsterAliases)};
 
 // What a point of damage gives in each style, in hundredths of an XP: the
 // server's own sums (give_combat_experience). A skill's first style is how a goal
@@ -4204,7 +4361,7 @@ await writeFile('gamedata.js', out);
   for (const [id, mix] of A.attacks) if (!(mix.length === 1 && mix[0].kind === 'melee')) npcData.npcs[id].attacks = mix;
   const js = (name, v) => `export const ${name} = ${JSON.stringify(v)};\n`;
   await writeFile('geardata.js', `// Generated by build-data.mjs (build-gear.mjs). Do not edit by hand; change the script and re-run it.
-// The Gear tab's data, read from Lost City's server (LostCityRS/Content, rev 274, MIT). RuneScape is (c) Jagex Ltd.
+// The Gear tab's data, read from Lost City's server (LostCityRS/Content, rev ${REV}, MIT). RuneScape is (c) Jagex Ltd.
 //
 // BONUSES: the 13 numbers of an item's b, in order: what equip_get_bonuses sums over everything worn.
 // EQUIPMENT: item -> { s: slot (head, cape, neck, weapon, body, shield, legs, hands, feet, ring, ammo),
@@ -4261,7 +4418,7 @@ const npcPage = {};
 }
 await writeFile('npcdata.js', `// Generated by build-data.mjs. Do not edit by hand; change the script and re-run it.
 // What each monster drops, read from Lost City's server scripts (LostCityRS/Content,
-// rev 274, MIT: "scripts/drop tables" and the NPCs' own death scripts) by
+// rev ${REV}, MIT: "scripts/drop tables" and the NPCs' own death scripts) by
 // build-drops.mjs, and checked against LostHQ's NPC database (GPL-3.0); where the two
 // differ, the server's is used. A members world, quests done. RuneScape is (c) Jagex Ltd.
 //
@@ -4376,12 +4533,9 @@ async function bankScreenshots() {
     }
   }
 
-  // Outlines of every icon on LostHQ's sheet.
-  const iconPixels = id => {
-    const sx = (id % 64) * SIZE, sy = Math.floor(id / 64) * SIZE, px = Buffer.alloc(SIZE * SIZE * 4);
-    for (let y = 0; y < SIZE; y++) sheet.copy(px, y * SIZE * 4, ((sy + y) * sheetMeta.width + sx) * 4, ((sy + y) * sheetMeta.width + sx + SIZE) * 4);
-    return px;
-  };
+  // Outlines of every icon on LostHQ's sheet. (rev 289: none for the items it hasn't drawn; the market's pictures are
+  // the planner's to show, not drawn as the game draws them, so not compared with a screenshot's)
+  const iconPixels = id => (EXTRA_ICONS.has(id) ? Buffer.alloc(SIZE * SIZE * 4) : iconRGBA(id));
   const outlineOf = px => {
     const k = [];
     for (let i = 0; i < SIZE * SIZE; i++) if (px[i * 4 + 3] && px[i * 4] === 0 && px[i * 4 + 1] === 0 && px[i * 4 + 2] === 1) k.push(i);

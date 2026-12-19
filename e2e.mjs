@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'); // resolved from NODE_PATH / global install
 import assert from 'node:assert/strict';
 import { fakeBank, fakeInventory } from './bankfake.mjs';
+import { BANK_2005 } from './bankread.js';
 import { fakeReward, fakePuzzle } from './cluefake.mjs';
 import { encodePng } from './testpng.mjs';
 // (the addresses of the icon sheets this build names, and the XP table, to check what the page shows)
@@ -38,7 +39,7 @@ const ctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, d
 const page = await ctx.newPage();
 const problems = [];
 page.on('pageerror', e => problems.push(`pageerror: ${e.message} (during "${running}")${(e.stack || '').split('\n').slice(1, 7).map(l => `\n      ${l.trim()}`).join('')}`));
-page.on('console', m => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('console', m => { if (m.type() === 'error') problems.push(`console: ${m.text()} (during "${running}")`); });
 // (and which address a "Failed to load resource" was)
 page.on('response', r => { if (r.status() === 404) problems.push(`404: ${r.url()} (during "${running}")`); });
 const requested = [];                         // every address the page asks for
@@ -2336,7 +2337,10 @@ await check("thieving: no bank; pockets, stalls, chests and doors with the serve
     // stalls: one thing by its weight, and how long one stays empty
     await card.locator('[data-tgroup="Stalls"]').click();
     await card.locator('tr[data-method="th_stall_gem"]').waitFor();
-    assert.deepEqual(await names(), ['Bakery stall', 'Tea stall', 'Rock cake stall', 'Silk stall', 'Fur stall', 'Fur stall (Rellekka)', 'Fish stall (Rellekka)', 'Silver stall', 'Spice stall', 'Gem stall']);
+    // (v3.7, rev 289: and Miscellania's, Etceteria's and Ape Atoll's)
+    assert.deepEqual(await names(), ['Vegetable stall (Miscellania)', 'Vegetable stall (Etceteria)', 'Bakery stall', 'Tea stall', 'Crafting stall (Ape Atoll)', 'Food stall (Ape Atoll)', 'General stall (Ape Atoll)',
+      'Rock cake stall', 'Silk stall', 'Fur stall', 'Fur stall (Rellekka)', 'Fish stall (Rellekka)', 'Fish stall (Miscellania)', 'Fish stall (Etceteria)', 'Silver stall', 'Spice stall', 'Magic stall (Ape Atoll)',
+      'Scimitar stall (Ape Atoll)', 'Gem stall']);
     assert.match(await tip('th_stall_gem'), /^Gem stall: level 75, 16 XP each\nLoot: one of uncut sapphire \(105 in 128\), uncut emerald \(17 in 128\), uncut ruby \(5 in 128\) or uncut diamond \(1 in 128\)\. Empty for about 6 minutes after a theft\./);
     assert.match(await tip('th_stall_rockcake'), /^Rock cake stall: level 15, 6\.5 XP each\nLoot: rock cake\. A rock cake can't be traded.*In Gu'Tanoth, the ogres' city\. Not on LostHQ's calculator/);
     assert.deepEqual((await cells('th_stall_rockcake')).slice(2, 5), ['6.5', '+0', '0']);
@@ -2673,7 +2677,9 @@ await check("magic: spells by how you train with them, each with its own runes; 
     let bolt = await cells('mg_fire_bolt');
     assert.deepEqual([bolt[1], bolt[2], bolt[3], bolt[6]], ['35', 'Fire Bolt', '22.5', '1,250']);
     assert.match(await tip('mg_fire_bolt'), /^Fire Bolt: level 35, 22\.5 XP each\nNeeds \(from scratch\): 1 Chaos rune, 4 Fire rune, 3 Air rune\nMax hit 12 \(15 with chaos gauntlets\): every point of damage is 2 XP on top of the cast's\. See Damage on the goal\./);
-    assert.match(await tip('mg_crumble_undead'), /^Crumble Undead: level 39, 49 XP each\n.*\nOnly works on skeletons, zombies, ghosts and shades\. Max hit 8: .* LostHQ's calculator says 24\.5 XP; the server gives 49\./);
+    // (v3.7, rev 289: 24.5 XP and a max hit of 15, as LostHQ's calculator has the XP; 49 and 8 in rev 274)
+    assert.match(await tip('mg_crumble_undead'), /^Crumble Undead: level 39, 24\.5 XP each\n.*\nOnly works on skeletons, zombies, ghosts and shades\. Max hit 15: /);
+    assert.doesNotMatch(await tip('mg_crumble_undead'), /LostHQ's calculator says/);
     assert.match(await tip('mg_saradomin_strike'), /\nTools: Staff of saradomin\nLearnt in the Mage Arena, and cast with the staff of Saradomin in hand\./);
     // what's cast on something gets the runes first: iron ore goes to steel while there's coal, and 100 cosmic runes enchant
     // 100 rings. Their fire and water runes aren't cast away as bolts and teleports before them
@@ -2821,7 +2827,7 @@ await check('combat: Attack is trained on monsters: kills to the goal, the usual
     assert.equal(await plan.locator('.money').count(), 0, 'no money to speak of');
     // the list under Train with: every monster, by band of combat level, with its level, hitpoints and the XP of a kill
     assert.deepEqual(await fill.locator('optgroup').evaluateAll(els => els.map(el => [el.label, el.children.length])),
-      [['Level 1–10', 58], ['Level 11–20', 48], ['Level 21–30', 49], ['Level 31–50', 67], ['Level 51–80', 43], ['Level 81–110', 30], ['Level 111 and up', 19]]);
+      [['Level 1–10', 61], ['Level 11–20', 49], ['Level 21–30', 51], ['Level 31–50', 70], ['Level 51–80', 46], ['Level 81–110', 34], ['Level 111 and up', 33]]);     // (rev 289)
     assert.equal(flat(await fill.locator('option:checked').innerText()), 'Rock Crab (level 13, 50 HP, 200 XP)');
     assert.deepEqual((await fill.locator('optgroup[label="Level 31–50"] option').allInnerTexts()).map(flat).filter(x => /^Guard \(/.test(x)), ['Guard (level 37, 40 HP, 160 XP)', 'Guard (level 37, 50 HP, 200 XP)'], 'the same name and level: the hitpoints say which');
     // what else those kills give: Hitpoints XP on every point of damage, with the level it takes you to. (A rock crab leaves nothing to bury.)
@@ -2863,7 +2869,7 @@ await check('combat: Attack is trained on monsters: kills to the goal, the usual
     assert.match(await card.locator('tr[data-method="at_rock_crab_13"]').getAttribute('class'), /\bhl\b/);
     assert.equal(await tip('at_rock_crab_13'), 'Rock Crab (level 13): 50 hitpoints, 200 Attack XP a kill\nA kill also gives 66.5 Hitpoints XP\nLeaves nothing to bury\n34 in the world.');
     assert.deepEqual(await cells('at_moss_giant_42'), ['42', 'Moss giant', '60', '240', '674', '']);
-    assert.equal(await tip('at_moss_giant_42'), 'Moss giant (level 42): 60 hitpoints, 240 Attack XP a kill\nA kill also gives 79.8 Hitpoints XP\nLeaves Big bones: 15 Prayer XP if you bury them\n22 in the world.');
+    assert.equal(await tip('at_moss_giant_42'), 'Moss giant (level 42): 60 hitpoints, 240 Attack XP a kill\nA kill also gives 79.8 Hitpoints XP\nLeaves Big bones: 15 Prayer XP if you bury them\n42 in the world.');
     assert.equal(await tip('at_lesser_demon_82'), 'Lesser demon (level 82): 79 hitpoints, 316 Attack XP a kill\nA kill also gives 105 Hitpoints XP\nLeaves nothing to bury\n34 in the world.');
     assert.equal(await tip('at_king_black_dragon_276'), 'King black dragon (level 276): 240 hitpoints, 960 Attack XP a kill\nA kill also gives 319.2 Hitpoints XP\nLeaves Dragon bones: 72 Prayer XP if you bury them\nOne of a kind.');
     // a monster with a catch is marked, and its row says what
@@ -2900,13 +2906,13 @@ await check('combat: a monster is found by its name or its combat level, or brow
     // every monster is in the table; the band of the monster you train on is what shows
     assert.deepEqual((await card.locator('.group-pick .chip').allInnerTexts()).map(flat), ['Level 1–10', 'Level 11–20', 'Level 21–30', 'Level 31–50', 'Level 51–80', 'Level 81–110', 'Level 111 and up', 'All']);
     assert.equal(flat(await card.locator('.group-pick .chip.on').innerText()), 'Level 11–20');
-    assert.deepEqual([await card.locator('tr[data-method]').count(), (await shown()).length, await heads()], [314, 48, ['Level 11–20']]);
+    assert.deepEqual([await card.locator('tr[data-method]').count(), (await shown()).length, await heads()], [344, 49, ['Level 11–20']]);
     assert.equal(await search.getAttribute('placeholder'), 'Search monsters: a name, or a combat level');
     // part of a name: every band is searched, and each match sits under its band
     await card.evaluate(el => { el.mark = true; });
     await search.fill('giant');
-    assert.deepEqual(await shown(), ['Giant spider 2', 'Giant rat 3', 'Giant rat 6', 'Blessed Giant rat 9', 'Giant bat 27', 'Giant spider 27', 'Giant 28', 'Moss giant 42', 'Ice giant 49', 'Fire giant 86']);
-    assert.deepEqual(await heads(), ['Level 1–10', 'Level 21–30', 'Level 31–50', 'Level 81–110']);
+    assert.deepEqual(await shown(), ['Giant spider 2', 'Giant rat 3', 'Giant rat 6', 'Blessed Giant rat 9', 'Giant bat 27', 'Giant spider 27', 'Giant 28', 'Moss giant 42', 'Ice giant 53', 'Fire giant 86']);
+    assert.deepEqual(await heads(), ['Level 1–10', 'Level 21–30', 'Level 31–50', 'Level 51–80', 'Level 81–110']);     // (rev 289: the ice giant's 53)
     assert.equal(await found(), '10 found, whatever their level');
     assert.equal(await card.locator('.group-pick .chip.on').count(), 0, 'no band is the one shown while you search');
     // a name and a combat level, in any order and any case
@@ -2936,21 +2942,21 @@ await check('combat: a monster is found by its name or its combat level, or brow
     // a band's button ends the search and shows the band
     await card.locator('[data-tgroup="Level 81–110"]').click();
     await card.locator('tr[data-method="at_lesser_demon_82"]:not([hidden])').waitFor();
-    assert.deepEqual([await search.inputValue(), (await shown()).length, await heads(), await found()], ['', 30, ['Level 81–110'], '']);
+    assert.deepEqual([await search.inputValue(), (await shown()).length, await heads(), await found()], ['', 34, ['Level 81–110'], '']);
     assert.equal(flat(await card.locator('.group-pick .chip.on').innerText()), 'Level 81–110');
     await card.locator('[data-tgroup="all"]').click();
     await card.locator('tr[data-method="at_chicken_1"]:not([hidden])').waitFor();
-    assert.deepEqual([(await shown()).length, (await heads()).length], [314, 7]);
+    assert.deepEqual([(await shown()).length, (await heads()).length], [344, 7]);
     // sorted by XP each, the most hitpoints come first
     await card.locator('[data-tsort-plan="xp"]').click();
     await page.waitForFunction(() => document.querySelector('.goal tr[data-method]')?.dataset.method === 'at_kalphite_queen_333');
-    assert.deepEqual((await shown()).slice(0, 3), ['Kalphite Queen 333', 'King black dragon 276', 'Black dragon 227']);
+    assert.deepEqual((await shown()).slice(0, 3), ['Kalphite Queen 333', 'King black dragon 276', 'Steel dragon 246']);     // (rev 289: the Karamja Dungeon's)
     await card.locator('[data-tsort-plan="level"]').click();
     await page.waitForFunction(() => document.querySelector('.goal tr[data-method]')?.dataset.method === 'at_chicken_1');
     // picked from the list under Train with, too
-    await card.locator('select[data-gopt="fill"]').selectOption('at_ice_giant_49');
+    await card.locator('select[data-gopt="fill"]').selectOption('at_ice_giant_53');     // (rev 289: level 53, 49 in 274)
     await plan.locator('.step', { hasText: 'Ice giant' }).waitFor();
-    assert.equal(flat(await plan.locator('.step').innerText()), '578 × Ice giant (level 49) +161,840 XP Plan the loot');
+    assert.equal(flat(await plan.locator('.step').innerText()), '578 × Ice giant (level 53) +161,840 XP Plan the loot');
     // what those kills give besides, and the bones they leave
     assert.deepEqual((await plan.locator('.also-xp.kills .xp-row').allInnerTexts()).map(flat), ['+53,811.8 Hitpoints XP (level 54 → 57)', '+8,670 Prayer XP if you bury them (578 Big bones, 15 each)']);
     assert.deepEqual(await plan.locator('.also-xp.kills .xp-row .ico').evaluateAll(els => els.map(e => e.getAttribute('aria-label'))), ['Hitpoints', 'Prayer']);
@@ -2966,7 +2972,7 @@ await check('combat: a monster is found by its name or its combat level, or brow
     assert.equal(flat(await mix.locator('.step').innerText()), '200 × Fire giant (level 86) +88,800 XP Plan the loot');
     assert.deepEqual((await mix.locator('.also-xp.kills .xp-row').allInnerTexts()).map(flat), ['+29,520 Hitpoints XP (level 54 → 55)', '+3,000 Prayer XP if you bury them (200 Big bones, 15 each)']);
     assert.match(flat(await plan.locator('h4').innerText()), /^Then, to reach your goal: 72,897 XP$/);
-    assert.equal(flat(await plan.locator('.step').innerText()), '261 × Ice giant (level 49) +73,080 XP Plan the loot');
+    assert.equal(flat(await plan.locator('.step').innerText()), '261 × Ice giant (level 53) +73,080 XP Plan the loot');
     assert.deepEqual((await card.locator('.plan-t thead th').allInnerTexts()).map(flat), ['Fight', 'Lvl', 'Monster', 'HP', 'XP', 'To goal', 'Plan to kill', 'Still needed to goal']);
     assert.deepEqual([await search.inputValue(), await shown()], ['fire giant', ['Fire giant 86']], 'still searching after the redraw');
     await card.locator('[data-act="mix-clear"]').click();
@@ -2988,7 +2994,7 @@ await check('combat: Strength, Defence, Hitpoints and Ranged, each with its own 
     assert.deepEqual((await card.locator('select[data-opt="style"] option').allInnerTexts()).map(flat), ['Aggressive', 'Controlled']);
     assert.equal(await card.locator('select[data-gopt="fill"]').inputValue(), 'st_rock_crab_13');
     assert.match(flat(await card.locator('.plan-opts').innerText()), /^A kill counts as the monster's hitpoints in damage, however many hits that takes\. Food, gear and drops aren't counted, so this plan doesn't use your bank or any prices\. Style Aggressive Controlled$/);
-    assert.equal(await card.locator('tr[data-method]').count(), 314);
+    assert.equal(await card.locator('tr[data-method]').count(), 344);
     await removeGoal(card);
     await noGoalFor('Strength');
     // Defence: Defensive, Controlled, or Ranged's Longrange (2 XP a point each to Ranged and Defence)
@@ -3026,7 +3032,7 @@ await check('combat: Strength, Defence, Hitpoints and Ranged, each with its own 
     assert.equal(await card.locator('select[data-opt="style"]').count(), 0);
     assert.match(flat(await card.locator('.plan-opts').innerText()), /Food, gear, ammunition, runes and drops aren't counted, so this plan doesn't use your bank or any prices\.$/);
     assert.equal(flat(await card.locator('select[data-gopt="fill"] option:checked').innerText()), 'Rock Crab (level 13, 50 HP, 66.5 XP)');
-    assert.equal(await card.locator('tr[data-method]').count(), 315);
+    assert.equal(await card.locator('tr[data-method]').count(), 345);
     const hp = card.locator('.plan-sec', { hasText: 'To reach your goal' });
     assert.match(flat(await hp.locator('h4').innerText()), /^To reach your goal: 122,770 XP$/);
     assert.equal(flat(await hp.locator('.step').innerText()), '1,847 × Rock Crab (level 13) +122,825.5 XP Plan the loot');
@@ -4134,13 +4140,13 @@ await check("npcs: the database: every monster with the XP and loot of a kill; s
   await page.click('.tab[data-tab="npcs"]');
   await page.waitForSelector('#view-npcs:not([hidden]) table.npc-t');
   const rows = '#npcs-body tr[data-npc]';
-  assert.equal(await page.locator(rows).count(), 315, 'every monster the combat skills train on');
+  assert.equal(await page.locator(rows).count(), 345, 'every monster the combat skills train on');     // (rev 289: 315 in rev 274)
   await page.click('#npcs-body [data-npc-band="all"]');
-  assert.equal(await page.locator(`${rows}:not([hidden])`).count(), 315);
+  assert.equal(await page.locator(`${rows}:not([hidden])`).count(), 345);
   // a band of combat levels
   await page.click('#npcs-body [data-npc-band="Level 81–110"]');
   const band = await page.locator(`${rows}:not([hidden])`).evaluateAll(trs => trs.map(t => Number(t.dataset.cb)));
-  assert.ok(band.length === 30 && band.every(cb => cb >= 81 && cb <= 110), JSON.stringify(band));
+  assert.ok(band.length === 34 && band.every(cb => cb >= 81 && cb <= 110), JSON.stringify(band));
   // a search looks through every band
   await page.fill('[data-npc-search]', 'fire giant');
   assert.deepEqual(await page.locator(`${rows}:not([hidden])`).evaluateAll(trs => trs.map(t => t.dataset.npc)), ['fire_giant_86']);
@@ -4163,7 +4169,7 @@ await check("npcs: the database: every monster with the XP and loot of a kill; s
   // (v3.3) a click on a column's name sorts by it, the biggest first; again, the other way round
   assert.equal(await page.locator('th:has([data-npc-sort="xp"])').getAttribute('aria-sort'), 'descending');
   await page.click('[data-npc-sort="def"]');
-  assert.deepEqual((await page.locator(`${rows}:not([hidden])`).evaluateAll(trs => trs.map(t => t.dataset.npc))).slice(0, 3), ['kalphite_queen_333', 'king_black_dragon_276', 'black_dragon_227']);
+  assert.deepEqual((await page.locator(`${rows}:not([hidden])`).evaluateAll(trs => trs.map(t => t.dataset.npc))).slice(0, 3), ['kalphite_queen_333', 'king_black_dragon_276', 'steel_dragon_246']);     // (rev 289)
   assert.equal(await page.locator('th:has([data-npc-sort="def"])').getAttribute('aria-sort'), 'descending');
   await page.click('[data-npc-sort="def"]');
   await page.waitForSelector('th[aria-sort="ascending"]:has([data-npc-sort="def"])');
@@ -4183,13 +4189,13 @@ await check("npcs: the database: every monster with the XP and loot of a kill; s
   const pg = page.locator('.npc-page');
   // (v3.3.2: its hitpoints with its stats, no longer in the head too)
   assert.equal(flat(await pg.locator('.npc-head').innerText()), '‹ All monsters Fire giant level 86');
-  assert.equal(flat(await pg.locator('.nf').innerText()), '65 65 65 111 1 1 Attacks with slash · every 5 ticks (3 s) · back 60 ticks (36 s) after a kill · 2 by 2 squares · 15 in the world, most of them under ground · Leaves Big bones Bonuses: Attack +29, Strength +31, Slash defence +3, Crush defence +2 “A very large elemental adversary.”');
+  assert.equal(flat(await pg.locator('.nf').innerText()), '65 65 65 111 1 1 Attacks with slash · every 5 ticks (3 s) · back 60 ticks (36 s) after a kill · 2 by 2 squares · 28 in the world, most of them under ground · Leaves Big bones Bonuses: Attack +29, Strength +31, Slash defence +3, Crush defence +2 “A very large elemental adversary.”');
   // (v3.3) its picture (LostHQ's render of the game's model), where they are, the most first, and a minimap of the biggest
   // group, as the game draws its minimap from the map files: each from a sheet of its own, loaded once a page shows one
   assert.equal(await pg.locator('.npc-pic').getAttribute('aria-label'), 'Fire giant');
   assert.match(await pg.locator('.npc-pic').evaluate(el => getComputedStyle(el).backgroundImage), /\/npcpics\.webp\?v=[0-9a-f]{10}"\)$/);
   assert.equal(flat(await pg.locator('.npc-where h5').innerText()), 'Where they are');
-  assert.deepEqual((await pg.locator('.npc-where li').allInnerTexts()).map(flat), ['Underground, west of Coal Trucks (9)', "Under Pirates' Hideout, Wilderness level 53–54 (5)", 'Under Coal Trucks (1)']);
+  assert.deepEqual((await pg.locator('.npc-where li').allInnerTexts()).map(flat), ['Karamja Dungeon (13)', 'Underground, west of Coal Trucks (9)', "Under Pirates' Hideout, Wilderness level 53–54 (5)", 'Under Coal Trucks (1)']);
   assert.match(await pg.locator('.npc-map-img').evaluate(el => getComputedStyle(el).backgroundImage), /\/npcmaps\.webp\?v=[0-9a-f]{10}"\)$/);
   // (v3.3.2: the minimap 1.25 times its 192 by 144 pixels, 2 times till then, and the picture 176 square, 112 till then:
   // about as tall as each other; what the minimap shows is its tip, no longer a line under it)
@@ -5075,7 +5081,7 @@ await check("bank and prices: items eight to a row as in the game, each with wha
     // what one is worth (the mock market's 3,000 a ranarr), and what ten come to
     await page.waitForFunction(() => /ea/.test(document.querySelector('[data-bp="ranarr_weed"]')?.innerText || ''), null, { timeout: 30000 });
     assert.equal(flat(await page.locator('.bank-cell[data-slug="ranarr_weed"] .bvals').innerText()), '3,000 ea 30,000');
-    // Other: the chisel, which no skill's tab lists
+    // Other: the chisel, which no skill's tab lists (in the Bank: on Prices, v3.7, it's Thieving's, Ape Atoll's crafting stall's)
     await page.click('[data-bskill="other"]');
     assert.deepEqual(await page.$$eval('#bank-body [data-bank]', els => els.map(e => e.dataset.bank)), ['chisel']);
     const form = page.locator('[data-form="bank-add"]');
@@ -5104,12 +5110,16 @@ await check("bank and prices: items eight to a row as in the game, each with wha
     assert.equal(flat(await page.locator('.bank-cell[data-slug="cape_of_legends"] .bvals').innerText()), '270 ea 270');
     // (v3.2: its name opens its line on the Prices tab, as every item's does)
     assert.equal(await page.locator('.bank-cell[data-slug="cape_of_legends"] a.bn').getAttribute('title'), "See its price on the Prices tab (it can't be traded: its high alch)");
-    // Prices: Other has the chisel, Gear every weapon and piece of armour, and the cape, which can't be traded: its market price is its high alch
+    // Prices: (v3.7) the chisel is Thieving's there, Ape Atoll's crafting stall giving one, so Other has none of yours (up to
+    // v3.6 the chisel, under Tools); Gear every weapon and piece of armour, and the cape, which can't be traded: its market
+    // price is its high alch
     await page.click('.tab[data-tab="prices"]');
-    await page.click('#prices-head [data-bskill="other"]');
+    await page.click('#prices-head [data-bskill="thieving"]');
     await page.waitForSelector('#prices-body [data-psrc="chisel"]');
-    assert.deepEqual(await page.$$eval('#prices-body tr:has([data-price])', trs => trs.map(tr => tr.querySelector('[data-price]').dataset.price)), ['chisel']);
-    assert.deepEqual((await page.locator('#prices-body table thead th:first-child').allInnerTexts()).map(t => flat(t).split(' ')[0]), ['Tools']);
+    await page.click('[data-act="prices-stop"]').catch(() => {});
+    await page.click('#prices-head [data-bskill="other"]');
+    await page.waitForFunction(() => !document.querySelector('#prices-body [data-psrc="chisel"]'));
+    assert.equal(await page.locator('#prices-body tr:has([data-price])').count(), 0);
     await page.click('#prices-head [data-bskill="gear"]');
     await page.waitForSelector('#prices-body [data-psrc="cape_of_legends"]');
     await page.click('[data-act="prices-stop"]').catch(() => {});
@@ -5123,7 +5133,9 @@ await check("bank and prices: items eight to a row as in the game, each with wha
     assert.deepEqual(await page.$$eval('#prices-body [data-price]', els => els.map(e => e.dataset.price)), ['dragon_med_helm']);
     assert.match(flat(await page.locator('#prices-head .bulk').innerText()), /^Every item found:/);
     await page.fill('[data-price-q]', '');
-    await page.waitForFunction(() => /^Tools/.test(document.querySelector('#prices-body th')?.innerText || ''));
+    // (v3.7: back to Other, which has none of the bank's now: up to v3.6 its Tools, the chisel)
+    await page.waitForFunction(() => !/^Found/.test(document.querySelector('#prices-body th')?.innerText || ''));
+    assert.equal(await page.locator('#prices-body [data-price]').count(), 0);
   } finally {
     await page.evaluate(() => localStorage.removeItem('lchs.bank.old_badger'));
     await page.click('.tab[data-tab="prices"]');
@@ -5142,7 +5154,7 @@ await check('the tabs stay at the top as the page scrolls, each with its icon (v
   const top = await page.locator('.top').evaluate(el => el.getBoundingClientRect().top);
   assert.ok(Math.abs(top) <= 1, `the tabs at ${top}px`);
   assert.deepEqual(await page.locator('.tabs .tab .ti').evaluateAll(els => els.map(el => getComputedStyle(el).backgroundPosition)),
-    ['0px 0px', '-26px 0px', '-52px 0px', '-78px 0px', '-104px 0px', '-130px 0px', '-156px 0px', '-182px 0px', '-208px 0px', '-234px 0px', '-260px 0px', '-286px 0px']);
+    ['0px 0px', '-26px 0px', '-52px 0px', '-78px 0px', '-104px 0px', '-130px 0px', '-156px 0px', '-182px 0px', '-208px 0px', '-234px 0px', '-260px 0px', '-286px 0px', '-312px 0px']);
   // (v3.2.1: 26 by 24, drawn at that size; each clear of the active tab's gold line, the bottom 3 pixels inside its border)
   assert.deepEqual(await page.locator('.tabs .tab .ti').first().evaluate(el => [el.offsetWidth, el.offsetHeight]), [26, 24]);
   assert.match(await page.locator('.tabs .tab .ti').first().evaluate(el => getComputedStyle(el).backgroundImage), /\/tabicons\.png\?v=[0-9a-f]{10}"\)$/, 'a stamped address');
@@ -5152,7 +5164,7 @@ await check('the tabs stay at the top as the page scrolls, each with its icon (v
     return [i.top >= r.top + parseFloat(cs.borderTopWidth), i.bottom <= r.bottom - parseFloat(cs.borderBottomWidth) - 3];
   }));
   assert.deepEqual(clear, clear.map(() => [true, true]));
-  assert.deepEqual((await page.locator('.tabs .tab').allInnerTexts()).map(flat), ['Lookup', 'Compare', 'Gains', 'Leaderboard', 'Goals', 'Bank', 'Prices', 'DPS', 'NPCs', 'More', 'Quests', 'Clues']);
+  assert.deepEqual((await page.locator('.tabs .tab').allInnerTexts()).map(flat), ['Lookup', 'Compare', 'Gains', 'Leaderboard', 'Goals', 'Bank', 'Prices', 'DPS', 'NPCs', 'More', 'Quests', 'Clues', 'Kingdom']);
   await page.click('#more-btn');
   // (v3.3.2) Bank's icon in the game's own golds, the "$" of the bank on the minimap's, and no other gold; in the sheet's
   // sixth cell, as Bank is the sixth tab. (v3.5.2) Its "$" drawn pixel by pixel as the minimap draws it: no black
@@ -5177,7 +5189,7 @@ await check('the tabs stay at the top as the page scrolls, each with its icon (v
     return x >= 0 && x < 26 && y >= 0 && y < 24 && (colours.includes(px[y * 26 + x]) || px[y * 26 + x] === '0,1,1');
   }));
   const bankIcon = await cellOf('.ti.ti-bank');
-  assert.deepEqual(bankIcon.size, [312, 24]);
+  assert.deepEqual(bankIcon.size, [338, 24]);
   assert.equal(bankIcon.at, 130, 'the sixth cell');
   const GOLDS = ['232,209,78', '176,159,65', '117,100,3'];
   assert.ok(GOLDS.every(k => count(bankIcon.px, k) >= 10) && count(bankIcon.px, '248,228,110') + count(bankIcon.px, '214,176,52') === 0, `the game's golds only: ${GOLDS.map(k => count(bankIcon.px, k))}`);
@@ -5692,9 +5704,10 @@ await check('bank and prices: Gear and Rares, right after All. Each button picks
     await page.waitForSelector('#prices-body [data-prow="rune_platebody"]');
     await page.click('[data-act="prices-stop"]').catch(() => {});
     assert.equal(await page.locator('#prices-body [data-prow="red_partyhat"], #prices-body [data-prow="scythe"]').count(), 0, 'no rare under Gear');
+    // (v3.7: the chisel is Thieving's on Prices, as Ape Atoll's crafting stall gives one: Other has nothing left)
     await page.click('#prices-head [data-bskill="other"]');
-    await page.waitForSelector('#prices-body [data-prow="chisel"]');
-    assert.deepEqual(await page.$$eval('#prices-body tr[data-prow]', trs => trs.map(tr => tr.dataset.prow)), ['chisel']);
+    await page.waitForFunction(() => !document.querySelector('#prices-body tr[data-prow="rune_platebody"]'));
+    assert.deepEqual(await page.$$eval('#prices-body tr[data-prow]', trs => trs.map(tr => tr.dataset.prow)), []);
   } finally {
     await page.click('[data-act="prices-stop"]').catch(() => {});
     await page.evaluate(() => localStorage.removeItem('lchs.bank.old_badger'));
@@ -6065,7 +6078,7 @@ await check("gear (v3.5.1): layouts of your own, each setup's, saved by a name: 
   // (its link: the Quests tab)
   await page.click('#gear-body [data-gear-quests]');
   await page.waitForSelector('#view-quests:not([hidden]) #quests-body .quest-sum');
-  assert.match(flat(await text("#quests-body .quest-sum .qs-line")), /^Quest points 5 of 135 2 of 63 quests done/);
+  assert.match(flat(await text("#quests-body .quest-sum .qs-line")), /^Quest points 5 of 145 2 of 68 quests done/);
   await page.evaluate(() => localStorage.setItem('lchs.quests.old_badger', JSON.stringify({ done: ['dragon', 'viking', 'hero', 'legends', 'zanaris', 'regicide'] })));
   await page.click('.tab[data-tab="gear"]');
 });
@@ -6194,7 +6207,7 @@ await check("More (v3.6): a button at the end of the tabs shows a row under them
   await page.click('.tab[data-tab="goals"]');
   assert.deepEqual(await moreRow(), { shown: false, pressed: false, lit: false, expanded: 'false' });
   assert.equal(flat(await text('#more-btn')), 'More');
-  assert.deepEqual((await page.locator('#more-row .tab').allInnerTexts()).map(flat), ['Quests', 'Clues']);
+  assert.deepEqual((await page.locator('#more-row .tab').allInnerTexts()).map(flat), ['Quests', 'Clues', 'Kingdom']);
   await page.click('#more-btn');
   assert.deepEqual(await moreRow(), { shown: true, pressed: true, lit: false, expanded: 'true' });
   await page.click('.tab[data-tab="quests"]');
@@ -6220,18 +6233,18 @@ await check("More (v3.6): a button at the end of the tabs shows a row under them
   await page.click('.tab[data-tab="goals"]');
 });
 
-await check("quests (v3.6): the server's 63 quests (135 quest points) and the two miniquests, ticked done by hand, kept with the account; filters and a search; a quest opens to where it starts, what it takes (skills against your levels, quests against your ticks, quest points), what to bring, what it gives, short steps and LostHQ's guide", async () => {
+await check("quests (v3.6): the server's quests (v3.7: 68, 145 quest points) and the two miniquests, ticked done by hand, kept with the account; filters and a search; a quest opens to where it starts, what it takes (skills against your levels, quests against your ticks, quest points), what to bring, what it gives, short steps and LostHQ's guide", async () => {
   await page.evaluate(() => { localStorage.removeItem('lchs.quests.old_badger'); localStorage.removeItem('lchs.quests.lowbie'); localStorage.removeItem('lchs.questUi'); });
   await planAs('old badger', 'Old Badger');
   try {
     await openMoreTab('quests');
     const sum = async () => flat(await text('#quests-body .quest-sum .qs-line'));
-    assert.match(await sum(), /^Quest points 0 of 135 0 of 63 quests done, 0 of 2 miniquests · 0 in progress · \d+ you can start now$/);
-    assert.equal(await page.locator('#quests-body tr.q-row').count(), 65);
+    assert.match(await sum(), /^Quest points 0 of 145 0 of 68 quests done, 0 of 2 miniquests · 0 in progress · \d+ you can start now$/);
+    assert.equal(await page.locator('#quests-body tr.q-row').count(), 70);
     assert.deepEqual((await page.locator('#quests-body tr.q-row .q-name').allInnerTexts()).slice(0, 3).map(flat), ["Black Knight's Fortress", "Cook's Assistant", 'Demon Slayer']);
     await page.check('[data-quest-done="dragon"]');
     await page.check('[data-quest-done="cook"]');
-    assert.match(await sum(), /^Quest points 3 of 135 2 of 63 quests done/);
+    assert.match(await sum(), /^Quest points 3 of 145 2 of 68 quests done/);
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('lchs.quests.old_badger')).done), ['cook', 'dragon']);
     // filters
     const rows = () => page.locator('#quests-body tr.q-row').count();
@@ -6240,7 +6253,7 @@ await check("quests (v3.6): the server's 63 quests (135 quest points) and the tw
     await page.click('[data-quest-status="done"]'); assert.equal(await rows(), 2);
     await page.click('[data-quest-show="members"]'); assert.equal(await rows(), 0);
     assert.match(flat(await text('#quests-body .empty')), /No quests like that/);
-    await page.click('[data-quest-status="any"]'); assert.equal(await rows(), 45);
+    await page.click('[data-quest-status="any"]'); assert.equal(await rows(), 50);
     await page.click('[data-quest-show="mini"]'); assert.equal(await rows(), 2);
     await page.click('[data-quest-show="all"]');
     await page.click('[data-quest-status="ready"]');
@@ -6269,14 +6282,14 @@ await check("quests (v3.6): the server's 63 quests (135 quest points) and the tw
     assert.match(flat(await page.locator('#quests-body .quest-card').innerText()), /Another player who has not done the quest/);
     // (and the card's own tick)
     await page.locator('#quests-body .quest-card .qc-tick input').check();
-    assert.match(await sum(), /^Quest points 4 of 135/);
+    assert.match(await sum(), /^Quest points 4 of 145/);
     // another account: its own
     await planAs('lowbie', 'Lowbie');
     await openMoreTab('quests');
-    assert.match(await sum(), /^Quest points 0 of 135/);
+    assert.match(await sum(), /^Quest points 0 of 145/);
     await planAs('old badger', 'Old Badger');
     await openMoreTab('quests');
-    assert.match(await sum(), /^Quest points 4 of 135 3 of 63/);
+    assert.match(await sum(), /^Quest points 4 of 145 3 of 68/);
   } finally {
     await page.evaluate(() => { localStorage.removeItem('lchs.quests.old_badger'); localStorage.removeItem('lchs.questUi'); });
   }
@@ -6438,21 +6451,21 @@ await check("clues (v3.6): the puzzle box: its picture picked, the pieces clicke
 await check('Planner+: the name in the title, the header and Settings, the NPCs tab last (v3.3.2; after Goals from v3; v3.5: Gear between Prices and NPCs), and the version (v3)', async () => {
   assert.equal(await page.title(), 'Planner+');
   assert.equal(flat(await text('.brand')), 'Planner+');
-  assert.deepEqual(await page.locator('.tabs .tab[data-tab]').evaluateAll(els => els.map(e => e.dataset.tab)), ['lookup', 'compare', 'gains', 'leaders', 'goals', 'bank', 'prices', 'gear', 'npcs', 'quests', 'clues']);
+  assert.deepEqual(await page.locator('.tabs .tab[data-tab]').evaluateAll(els => els.map(e => e.dataset.tab)), ['lookup', 'compare', 'gains', 'leaders', 'goals', 'bank', 'prices', 'gear', 'npcs', 'quests', 'clues', 'kingdom']);
   await page.click('#settings-btn');
   await page.waitForSelector('#settings[open]');
   assert.match(flat(await text('#settings')), /Planner\+ \(formerly Skills\+, and before that Hiscores\+\) reads the Lost City hiscores API/);
-  assert.match(flat(await text('#about-version')), /^Version 3\.6\.2 · /);
+  assert.match(flat(await text('#about-version')), /^Version 3\.7\.0 · /);
   // (v3.5.3) the stylesheet asked for with the version, so a reload after an update gets the new one and its icons
-  assert.equal(await page.evaluate(() => document.querySelector('link[rel="stylesheet"][href^="style.css"]')?.getAttribute('href')), 'style.css?v=3.6.2');
-  assert.ok(await page.evaluate(() => [...document.styleSheets].some(s => /style\.css\?v=3\.6\.2$/.test(s.href || '') && s.cssRules.length > 100)), 'and it loads');
+  assert.equal(await page.evaluate(() => document.querySelector('link[rel="stylesheet"][href^="style.css"]')?.getAttribute('href')), 'style.css?v=3.7.0');
+  assert.ok(await page.evaluate(() => [...document.styleSheets].some(s => /style\.css\?v=3\.7\.0$/.test(s.href || '') && s.cssRules.length > 100)), 'and it loads');
   await page.click('#settings-close');
 });
 
 await check('planner tabs fit a narrow window', async () => {
   await page.setViewportSize({ width: 340, height: 800 });
-  for (const tab of ['goals', 'bank', 'prices', 'gear', 'npcs', 'quests', 'clues']) {
-    if (['quests', 'clues'].includes(tab)) await openMoreTab(tab);
+  for (const tab of ['goals', 'bank', 'prices', 'gear', 'npcs', 'quests', 'clues', 'kingdom']) {
+    if (['quests', 'clues', 'kingdom'].includes(tab)) await openMoreTab(tab);
     else await page.click(`.tab[data-tab="${tab}"]`);
     await page.waitForSelector(`#view-${tab}:not([hidden])`);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -6493,7 +6506,7 @@ await check("quests (v3.6.1): a quest's short steps ticked as you go: in progres
     for (let i = 0; i < n; i++) await card.locator(`[data-quest-step="dragon:${i}"]`).check();
     assert.match(flat(await card.locator('.q-all-steps').innerText()), /^Every step ticked: Mark Dragon Slayer done$/);
     await card.locator('[data-quest-finish="dragon"]').click();
-    assert.match(await sum(), /^Quest points 2 of 135 1 of 63 quests done.* · 0 in progress/);
+    assert.match(await sum(), /^Quest points 2 of 145 1 of 68 quests done.* · 0 in progress/);
     assert.equal(await card.locator('.q-all-steps').count(), 0);
   } finally {
     await page.evaluate(() => { localStorage.removeItem('lchs.quests.old_badger'); localStorage.removeItem('lchs.questUi'); });
@@ -6675,6 +6688,138 @@ await check("clues (v3.6.2): the puzzle box from a screenshot of the puzzle: its
   }
 });
 
+await check("kingdom (v3.7): Managing Miscellania under More, as the server sums it: what the coffers pay over the days and the points that makes (approval falling, or kept up), what 10 workers bring in on each job at your prices, the most, your own workers (10 at most) and their loot; kept with the account", async () => {
+  await page.evaluate(() => localStorage.removeItem('lchs.kingdom.old_badger'));
+  await planAs('old badger', 'Old Badger');
+  try {
+    await openMoreTab('kingdom');
+    const body = page.locator('#kingdom-body');
+    // 799,950 to pay 50,000 a day for 7 days; approval 100% falling 3 or 4 a day: 4,950 points
+    assert.match(flat(await body.locator('.kd-sum').innerText()), /^Over 7 days the coffers pay your subjects 350,000 coins, leaving 449,950; with approval 100% the first day, 85% the last \(81% when you're back\), they make 4,950 resource points\.$/);
+    assert.equal(await body.locator('[data-kd="coffers"]').inputValue(), '799,950');
+    // each job with all 10 (the server's sums: so many a point and worker, over 2048)
+    const rows = body.locator('.kd-best tbody tr');
+    assert.equal(await rows.count(), 5);
+    const bring = async key => flat(await body.locator('.kd-best tbody tr', { hasText: key }).locator('td').nth(1).innerText());
+    assert.equal(await bring('Woodcutting'), '2,465 maple logs');
+    assert.equal(await bring('Mining'), '1,450 coal');
+    assert.equal(await bring('Fishing (raw)'), '1,208 raw tuna 362 raw swordfish');
+    assert.equal(await bring('Fishing (cooked)'), '1,208 tuna 362 swordfish');
+    assert.match(await bring('Herbs'), /^120 herbs/);
+    // (the prices in: the most, first)
+    await page.waitForFunction(() => !document.querySelector('#kingdom-body .kd-best tbody')?.textContent.includes('…'), null, { timeout: 60000 });
+    const worth = await rows.evaluateAll(rs => rs.map(r => Number(r.cells[2].textContent.replace(/[^\d]/g, ''))));
+    assert.deepEqual(worth, [...worth].sort((a, b) => b - a), 'the most first');
+    assert.ok(await rows.first().evaluate(r => r.classList.contains('kd-top')));
+    // placed that way: your workers' loot is the most's
+    await body.locator('[data-kd-best]').click();
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('lchs.kingdom.old_badger')));
+    assert.equal(Object.values(kept.workers).reduce((t, n) => t + n, 0), 10);
+    assert.match(flat(await body.locator('.kd-mine h4').innerText()), /10 of 10 placed$/);
+    const mineWorth = Number(flat(await body.locator('.kd-mine tfoot tr').first().innerText()).replace(/[^\d]/g, ''));
+    assert.equal(mineWorth, worth[0]);
+    assert.ok(await body.locator('.kd-mine [data-kd-w][data-step="1"]').first().isDisabled(), 'no worker left to place');
+    // your own: 5 on mining, 5 on woodcutting (whatever the most is)
+    for (const j of ['wood', 'mine', 'fish', 'herb']) { const n = Number(await body.locator(`[data-kd-n="${j}"]`).inputValue()); for (let k = 0; k < n; k++) await body.locator(`[data-kd-w="${j}"][data-step="-1"]`).click(); }
+    for (let k = 0; k < 5; k++) { await body.locator('[data-kd-w="mine"][data-step="1"]').click(); await body.locator('[data-kd-w="wood"][data-step="1"]').click(); }
+    assert.deepEqual((await page.evaluate(() => JSON.parse(localStorage.getItem('lchs.kingdom.old_badger')))).workers, { wood: 5, mine: 5, fish: 0, herb: 0 });
+    const loot = await body.locator('.kd-mine tbody tr').evaluateAll(rs => rs.map(r => [r.cells[0].textContent.trim(), r.cells[1].textContent.trim()]).sort());
+    assert.deepEqual(loot, [['Coal', '725'], ['Maple logs', '1,232']]);
+    // approval kept up every day: 762 points a day; fewer coins in the coffers: a tenth a day
+    await body.locator('[data-kd="daily"]').check();
+    assert.match(flat(await body.locator('.kd-sum').innerText()), /with approval kept at 100% every day, they make 5,334 resource points/);
+    await body.locator('[data-kd="coffers"]').fill('10000');
+    await body.locator('[data-kd="coffers"]').press('Enter');
+    assert.match(flat(await body.locator('.kd-sum').innerText()), /^Over 7 days the coffers pay your subjects 5,241 coins, leaving 4,759; with approval kept at 100% every day, they make 71 resource points\.$/);
+    assert.match(flat(await body.locator('.kd-setup .note').innerText()), /to pay 50,000 every day for 7 days, start with 799,950/);
+    // day by day
+    await body.locator('.kd-days summary').click();
+    assert.deepEqual((await body.locator('.kd-days tbody tr').first().locator('td').allInnerTexts()).map(flat), ['1', '10,000', '1,005', '100% (127 of 127)', '15']);
+    // another account: its own
+    await planAs('lowbie', 'Lowbie');
+    await openMoreTab('kingdom');
+    assert.equal(await page.locator('#kingdom-body [data-kd="coffers"]').inputValue(), '799,950');
+    await planAs('old badger', 'Old Badger');
+    await openMoreTab('kingdom');
+    assert.equal(await page.locator('#kingdom-body [data-kd="coffers"]').inputValue(), '10,000');
+  } finally {
+    await page.evaluate(() => { localStorage.removeItem('lchs.kingdom.old_badger'); localStorage.removeItem('lchs.kingdom.lowbie'); });
+  }
+});
+
+await check("quests (v3.7): rev 289's five new quests, marked New and a filter of their own; their guides the OSRS Wiki's while LostHQ has none", async () => {
+  await page.evaluate(() => { localStorage.removeItem('lchs.questUi'); });
+  await planAs('old badger', 'Old Badger');
+  await openMoreTab('quests');
+  await page.click('[data-quest-show="new"]');
+  assert.deepEqual(await page.locator('#quests-body tr.q-row').evaluateAll(rs => rs.map(r => r.dataset.quest)), ['hauntedmine', 'routequest', 'mm', 'misc', 'troll_love']);
+  assert.equal(await page.locator('#quests-body tr.q-row .tag-new').count(), 5);
+  await page.click('[data-quest-open="misc"]');
+  const card = page.locator('#quests-body .quest-card');
+  assert.match(flat(await card.locator('.qc-head').innerText()), /^Throne of Miscellania Members · Experienced · Long Guide on the OSRS Wiki ↗$/);
+  assert.equal(await card.locator('a.qc-guide').getAttribute('href'), 'https://oldschool.runescape.wiki/w/Throne_of_Miscellania');
+  assert.deepEqual(await card.locator('.q-need').evaluateAll(cs => cs.map(c => c.textContent.replace(/\s+/g, ' ').trim().replace(/ [✓✗?]$/, ''))), ["Hero's Quest", 'The Fremennik Trials']);
+  assert.match(flat(await card.innerText()), /Managing Miscellania: your subjects gather maple logs, coal, fish or herbs every day \(the Kingdom tab\)/);
+  await page.click('[data-quest-open="hauntedmine"]');
+  assert.match(flat(await card.locator('.q-gives').innerText()), /^2 quest points 22,000 Strength XP$/);
+  await page.click('[data-quest-show="all"]');
+  await page.evaluate(() => { localStorage.removeItem('lchs.questUi'); });
+});
+
+await check("compare (v3.7): each player's ⚔ DPS opens the DPS tab against them, with what Compare looked up", async () => {
+  await planAs('old badger', 'Old Badger');
+  await page.click('.tab[data-tab="compare"]');
+  // (the players compared earlier stay, for the reload check: the first is fought; with none, Pure Ranger is added and
+  // cleared after)
+  const names = await page.locator('table.cmp th.p').count(), added = !names;
+  if (names) await page.waitForFunction(() => !document.querySelector('table.cmp .pending'), null, { timeout: 30000 });
+  else {
+    await page.fill('#compare-name', 'pure ranger');
+    await page.press('#compare-name', 'Enter');
+  }
+  const go = page.locator('#compare-result [data-pvp]').first();
+  await go.waitFor({ timeout: 30000 });
+  const who = await go.getAttribute('data-pvp');
+  await go.click();
+  await page.waitForSelector('#view-gear:not([hidden]) [data-form="gear-pvp"]');
+  assert.equal(await page.inputValue('#gear-body [data-form="gear-pvp"] [name="name"]'), who);
+  assert.ok(await page.locator('#gear-body [data-gear-vs="player"]').evaluate(b => b.classList.contains('on')));
+  await page.locator('#gear-body .gear-vs', { hasText: 'from the hiscores' }).waitFor();
+  // (back to a monster, for the checks after this one)
+  await page.click('#gear-body [data-gear-vs="npc"]');
+  await page.click('.tab[data-tab="compare"]');
+  if (added) await page.click('#compare-clear');
+  else assert.equal(await page.locator('table.cmp th.p').count(), names);
+  // (before an account is picked: the DPS tab asks for one, then fights them. A copy of its own, that doesn't know when
+  // this one last asked the API: a moment's wait first, past the mock's 300 ms)
+  await page.waitForTimeout(500);
+  const fresh = await (await browser.newContext({ viewport: { width: 1000, height: 900 } })).newPage();
+  fresh.on('pageerror', e => problems.push(`pageerror: ${e.message} (a fresh copy, during "${running}")`));
+  try {
+    await fresh.goto(BASE + '/?api=local#compare/pure_ranger');
+    await fresh.waitForSelector('#compare-result [data-pvp="Pure Ranger"]', { timeout: 30000 });
+    await fresh.click('#compare-result [data-pvp="Pure Ranger"]');
+    await fresh.fill('#gear-account input[name=account]', 'old badger');
+    await fresh.click('#gear-account button[type=submit]');
+    await fresh.waitForSelector('#gear-body [data-form="gear-pvp"]', { timeout: 30000 });
+    assert.equal(await fresh.inputValue('#gear-body [data-form="gear-pvp"] [name="name"]'), 'Pure Ranger');
+    assert.ok(await fresh.locator('#gear-body [data-gear-vs="player"]').evaluate(b => b.classList.contains('on')));
+  } finally { await fresh.context().close(); }
+});
+
+await check("bank (v3.7): a screenshot of 2005's bank (288 slots: rev 289's 36 rows) is read, its last rows too, and 2004's as before", async () => {
+  await planAs('old badger', 'Old Badger');
+  await page.click('.tab[data-tab="bank"]');
+  await page.evaluate(() => { window.showOpenFilePicker = undefined; });
+  await page.setInputFiles('#shots-file', [{ name: 'bank-2005.png', mimeType: 'image/png', buffer: encodePng(fakeBank({ items: [{ slot: 250, icon: 'coal', count: 900 }, { slot: 287, icon: 'firerune', count: 5 }], size: BANK_2005, scroll: 1367 - 229 })) }]);
+  await page.waitForSelector('#bank-shots .shots-result', { timeout: 45000 });
+  const t = flat(await text('#bank-shots'));
+  assert.match(t, /Coal 900/);
+  assert.match(t, /Fire rune 5/);
+  await page.click('#bank-shots [data-act="shots-discard"]');
+  await page.evaluate(() => { delete window.showOpenFilePicker; });
+});
+
 await check('settings shows totals and makes a backup that restores', async () => {
   await page.click('#settings-btn');
   await page.waitForSelector('#settings[open]');
@@ -6688,8 +6833,8 @@ await check('settings shows totals and makes a backup that restores', async () =
   });
   assert.ok(Object.keys(backup).some(k => k.startsWith('lchs.snap.demo_main')));
   assert.ok(backup['lchs.goals.demo_main'] && backup['lchs.bank.demo_main'], 'goals and bank are stored');
-  // (v3.6) an account's quests and clues go with it
-  await page.evaluate(() => { localStorage.setItem('lchs.quests.demo_main', JSON.stringify({ done: ['cook', 'dragon'], steps: { hero: [0, 2] } })); localStorage.setItem('lchs.clues.demo_main', JSON.stringify({ done: { easy: 1, medium: 2, hard: 3 }, got: { hard: { magic_longbow: 1 } }, shots: [{ w: 'a1', i: '765x503:b2', t: 'hard', at: 1 }] })); });
+  // (v3.6) an account's quests and clues go with it (v3.7: and its kingdom)
+  await page.evaluate(() => { localStorage.setItem('lchs.kingdom.demo_main', JSON.stringify({ coffers: 600000, approval: 90, days: 7, daily: false, cooked: true, workers: { wood: 0, mine: 0, fish: 10, herb: 0 } })); localStorage.setItem('lchs.quests.demo_main', JSON.stringify({ done: ['cook', 'dragon'], steps: { hero: [0, 2] } })); localStorage.setItem('lchs.clues.demo_main', JSON.stringify({ done: { easy: 1, medium: 2, hard: 3 }, got: { hard: { magic_longbow: 1 } }, shots: [{ w: 'a1', i: '765x503:b2', t: 'hard', at: 1 }] })); });
   if (await page.locator('#restore-box').isHidden()) await page.click('#backup-restore-toggle');
   const exported = await page.evaluate(async () => (await import('./store.js')).exportBackup());
   const parsed = JSON.parse(exported);
@@ -6698,14 +6843,15 @@ await check('settings shows totals and makes a backup that restores', async () =
   assert.equal(parsed.data.prices, undefined, 'the price cache is left out');
   assert.deepEqual([parsed.data['quests.demo_main']?.done, parsed.data['clues.demo_main']?.done?.hard], [['cook', 'dragon'], 3], 'quests and clues are in the backup');
   // (restored where they're gone: the quests ticked in either kept, (v3.6.1) and their steps, the clues as they were)
-  await page.evaluate(() => { localStorage.setItem('lchs.quests.demo_main', JSON.stringify({ done: ['sheep'], steps: { hero: [1] } })); localStorage.removeItem('lchs.clues.demo_main'); });
+  await page.evaluate(() => { localStorage.setItem('lchs.quests.demo_main', JSON.stringify({ done: ['sheep'], steps: { hero: [1] } })); localStorage.removeItem('lchs.clues.demo_main'); localStorage.removeItem('lchs.kingdom.demo_main'); });
   await page.fill('#restore-text', exported);
   await page.click('#restore-go');
   assert.match(await text('#settings-msg'), /Restored/);
-  assert.match(flat(await text('#settings-msg')), /1 account's quests and 1 account's clues added/);
+  assert.match(flat(await text('#settings-msg')), /1 account's quests, 1 account's clues and 1 kingdom added/);
   assert.deepEqual(await page.evaluate(() => [JSON.parse(localStorage.getItem('lchs.quests.demo_main')).done.sort(), JSON.parse(localStorage.getItem('lchs.clues.demo_main')).got.hard]), [['cook', 'dragon', 'sheep'], { magic_longbow: 1 }]);
   assert.deepEqual(await page.evaluate(() => [JSON.parse(localStorage.getItem('lchs.quests.demo_main')).steps, JSON.parse(localStorage.getItem('lchs.clues.demo_main')).shots.length]), [{ hero: [0, 1, 2] }, 1]);
-  await page.evaluate(() => { localStorage.removeItem('lchs.quests.demo_main'); localStorage.removeItem('lchs.clues.demo_main'); });
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('lchs.kingdom.demo_main')).workers), { wood: 0, mine: 0, fish: 10, herb: 0 });
+  await page.evaluate(() => { localStorage.removeItem('lchs.quests.demo_main'); localStorage.removeItem('lchs.clues.demo_main'); localStorage.removeItem('lchs.kingdom.demo_main'); });
 });
 await page.screenshot({ path: `${SHOTS}/7-settings.png` });
 if (!ONLY) await page.click('#settings-close');

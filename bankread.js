@@ -54,8 +54,16 @@ export function prepareIcons(atlas, entries, perRow, size = 32) {
 // The scrollbar is 16 pixels wide, as tall as the bank's view, in fixed colours
 // (its arrows use them too). The grip's place gives the scroll to within a few
 // pixels; the icons pin it down exactly (readBank).
+// (v3.7) Two games: 2004's bank (rev 274: 240 slots in 30 rows, scroll 1145) and 2005's (rev 289's
+// bank_main.if: 288 in 36 rows, scroll 1367, the layout's own from the build on rev 289). The grip's length
+// tells which: the client draws it the view's share of the scroll (39 pixels in 2004, 33 in 2005).
+export const BANK_2004 = { rows: 30, scrollHeight: 1145 };
+export const BANK_2005 = { rows: 36, scrollHeight: 1367 };
+export const bankSizes = layout => [{ rows: layout.rows, scrollHeight: layout.scrollHeight }, BANK_2004, BANK_2005]
+  .filter((z, i, all) => all.findIndex(o => o.scrollHeight === z.scrollHeight) === i);
+const gripOf = (layout, scrollHeight) => Math.max(8, Math.floor(((layout.viewH - 32) * layout.viewH) / scrollHeight));
 export function findBank(img, layout) {
-  const { viewW, viewH, scrollHeight } = layout;
+  const { viewW, viewH } = layout;
   for (let x = 0; x + 16 <= img.width; x++) {
     let run = 0, start = 0;
     for (let y = 0; y <= img.height; y++) {
@@ -66,15 +74,19 @@ export function findBank(img, layout) {
         let wide = true;
         for (let i = 0; i < 16 && wide; i++) if (!BAR.has(at(img, x + i, mid))) wide = false;
         if (wide && top >= 0) {
-          // grip: the first row down the middle that isn't track
+          // grip: the first row down the middle that isn't track, and how long it is: which bank this is
           let gripTop = top + 16;
           while (gripTop < top + viewH - 16 && at(img, x + 7, gripTop) === TRACK) gripTop++;
+          let gripEnd = gripTop;
+          while (gripEnd < top + viewH - 16 && at(img, x + 7, gripEnd) !== TRACK) gripEnd++;
+          const sizes = bankSizes(layout).map(z => ({ ...z, off: Math.abs(gripOf(layout, z.scrollHeight) - (gripEnd - gripTop)) })).sort((a, b) => a.off - b.off);
+          const size = sizes[0], scrollHeight = size.scrollHeight;
           const gripY = gripTop - top - 16;
-          const room = viewH - 32 - Math.max(8, Math.floor(((viewH - 32) * viewH) / scrollHeight));
+          const room = viewH - 32 - gripOf(layout, scrollHeight);
           const span = scrollHeight - viewH;
           const lo = Math.max(0, Math.ceil((gripY * span) / room));
           const hi = Math.min(span, Math.ceil(((gripY + 1) * span) / room) - 1);
-          return { barX: x, viewX: x - viewW, viewY: top, scrollLo: lo, scrollHi: Math.max(lo, hi) };
+          return { barX: x, viewX: x - viewW, viewY: top, scrollLo: lo, scrollHi: Math.max(lo, hi), rows: size.rows, scrollHeight };
         }
       }
       run = 0;
@@ -137,7 +149,8 @@ export function parseStack(text) {
 export function readBank(img, icons, font, layout) {
   const bank = findBank(img, layout);
   if (!bank) return { ok: false, why: 'no-bank' };
-  const { cols, rows, pitchX, pitchY, gridX, gridY, viewH } = layout;
+  // (the bank's size, 2004's or 2005's, from its grip)
+  const { cols, pitchX, pitchY, gridX, gridY, viewH } = layout, rows = bank.rows;
   const size = icons.size;
   const slotAt = (c, r, scroll) => [bank.viewX + gridX + c * pitchX, bank.viewY + gridY + r * pitchY - scroll];
   const visible = scroll => {
@@ -156,7 +169,7 @@ export function readBank(img, icons, font, layout) {
   // pictures from other tools): the one where the most slots have an icon
   // shape we know, then where the most stack numbers sit exactly in place.
   let best = null;
-  const span = layout.scrollHeight - viewH;
+  const span = bank.scrollHeight - viewH;
   for (let scroll = Math.max(0, bank.scrollLo - 3); scroll <= Math.min(span, bank.scrollHi + 3); scroll++) {
     const slots = visible(scroll).map(s => { const outline = outlineIn(s.x, s.y); return { ...s, outline, set: new Set(outline) }; });
     let score = 0;
@@ -167,7 +180,7 @@ export function readBank(img, icons, font, layout) {
     }
     if (!best || score > best.score) best = { scroll, slots, score };
   }
-  return { ok: true, scroll: best.scroll, ...readSlots(img, icons, font, best.slots, shapeMatches) };
+  return { ok: true, scroll: best.scroll, slotsInBank: rows * cols, ...readSlots(img, icons, font, best.slots, shapeMatches) };
 }
 
 // An icon's outline in the slot at x, y, and the icons of that shape. (v3.6.1: exported, for a casket's rewards)

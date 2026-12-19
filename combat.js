@@ -193,12 +193,20 @@ export function npcVsYou(npc, you) {
   return { parts, pmf: mixPmf(parts.map(x => [x.attack.p, x.pmf])) };
 }
 
+// (v3.7, rev 289) The Salve amulet worn against the undead, melee only: the server scales your attack roll
+// (pvm_attack_roll) and your max hit, after silverlight's (pvm_melee_damage), by RULES.undeadbane: whatever its
+// scripts say (6/7 in rev 289's, scale($x, 7, 6): less, not the sixth more of 2005's own game).
+export const salveOn = (you, npc) => !!(RULES.undeadbane && you.kind === 'melee' && npc?.undead && you.slots?.neck === RULES.undeadbane.item);
+const scaled = (v, [num, den]) => Math.floor((v * num) / den);
+const rollVs = (you, npc) => (salveOn(you, npc) ? scaled(you.attackRoll, RULES.undeadbane.acc) : you.attackRoll);
+
 // What you do to a monster: { p, max, pmf, defenceRoll, capped }. A hit on it does no more than its cap
 // (max_dealt); silverlight hits a demon harder (× RULES.demonbane); Crumble Undead hits only the undead.
 export function youVsNpc(you, npc) {
   const defenceRoll = npcDefenceRoll(npc, you.type);
-  let p = hitChance(you.attackRoll, defenceRoll), max = you.maxHit;
+  let p = hitChance(rollVs(you, npc), defenceRoll), max = you.maxHit;
   if (you.kind === 'melee' && npc.demon && you.slotsWeapon === 'silverlight') max = Math.floor((max * RULES.demonbane[0]) / RULES.demonbane[1]);
+  if (salveOn(you, npc)) max = scaled(max, RULES.undeadbane.max);
   if (you.kind === 'magic' && you.spell?.undead && !npc.undead) p = 0;
   if (npc.cap != null) max = Math.min(max, npc.cap);
   return { p, max, defenceRoll, pmf: damagePmf(p, max), capped: npc.cap != null };
@@ -348,8 +356,11 @@ export function specialVsNpc(setup, you, npc) {
   const vs = sp.vs || you.type;
   const defenceRoll = npc ? npcDefenceRoll(npc, vs) : null;
   let max = specialMax(sp, setup, you);
+  // (the Salve amulet: a melee special's roll and max hit go through the same procs, its scale on both)
+  const salve = salveOn(you, npc) && sp.ranged == null;
+  if (salve) max = scaled(max, RULES.undeadbane.max);
   if (npc?.cap != null) max = Math.min(max, npc.cap);
-  const roll = specialRoll(sp, you);
+  const roll = specialRoll(sp, salve ? { ...you, attackRoll: rollVs(you, npc) } : you);
   const p = sp.sure ? 1 : npc ? hitChance(roll, defenceRoll) : null;
   return { ...out, hits, max, p, attackRoll: roll, defenceRoll, avg: p == null ? null : hits * p * max / 2 };
 }

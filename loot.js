@@ -14,10 +14,12 @@
 //        so that drops can be counted (for luck); null when amounts vary.
 
 import { DROP_TABLES, SHARED_DROPS, NPC_INFO } from './npcdata.js';
-import { METHODS, MONSTERS } from './gamedata.js';
+import { METHODS, MONSTERS, MONSTER_ALIASES } from './gamedata.js';
 
 export const MONSTER_BY_ID = new Map(MONSTERS.map(m => [m.id, m]));
-export const npcInfo = id => NPC_INFO[id] || null;
+// (v3.7: an id saved before the revision changed it, the ice giant's 49 now 53, is read as its new one)
+export const monsterId = id => (id != null && !MONSTER_BY_ID.has(id) && MONSTER_ALIASES?.[id]) || id;
+export const npcInfo = id => NPC_INFO[monsterId(id)] || null;
 
 // ── A table's rows ──────────────────────────────────────────────────────────
 // (the gem table has a form for each of: a ring of wealth worn, Legends' Quest

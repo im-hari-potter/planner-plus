@@ -220,14 +220,28 @@ function placeNamer(labels, wildZones) {
   };
   return ([level, x, z]) => {
     const under = z >= 6400;
+    const area = AREA_OF.get(`${x >> 6}_${z >> 6}`);
+    if (area) return { near: { name: area, area: true }, under, up: level > 0, wild: 0 };
     return { near: near(x, under ? z - 6400 : z), under, up: level > 0, wild: wildLevel(level, x, z) };
   };
 }
+// (rev 289) Places the world map has no name for, or names from what's above them when they aren't under it: by map
+// square (each square 64 by 64). The Karamja Dungeon's lie under Port Khazard's coordinates; Ape Atoll, Miscellania and
+// the Haunted Mine's levels have no label of their own.
+const AREAS = [
+  ['Karamja Dungeon', ['41_148', '41_149', '42_147', '42_148']],
+  ['Ape Atoll', ['42_42', '42_43', '43_42', '43_43', '44_42', '44_43', '45_42', '45_43']],
+  ['Under Ape Atoll', ['42_142', '42_143', '43_142', '43_143']],
+  ['Miscellania and Etceteria', ['39_60', '39_61', '40_60', '40_61']],
+  ['The Haunted Mine', ['42_69', '42_70', '42_71', '43_69', '43_70', '43_71']],
+];
+const AREA_OF = new Map(AREAS.flatMap(([name, squares]) => squares.map(sq => [sq, name])));
 // "North of Lumbridge", "Under Edgeville", "Underground, west of Coal Trucks", "Wilderness level 41–42"…
 function placeText({ near, under, up, lo, hi }) {
   const wild = hi ? `Wilderness level ${lo === hi ? lo : `${lo}–${hi}`}` : '';
   let text;
   if (!near) text = under ? 'Underground, off the world map' : 'Off the world map';
+  else if (near.area) return near.name + (up && !under ? ' (upstairs)' : '');
   else if (hi && near.name === 'Wilderness') text = under ? `Underground, ${wild}` : wild;
   else {
     const at = near.way ? `${near.way} of ${near.name}` : near.name;
@@ -407,7 +421,10 @@ export async function npcPlaces({ content, list, W = 48, H = 36, perRow = 8 }) {
       if (p.wild) { c.lo = Math.min(c.lo, p.wild); c.hi = Math.max(c.hi, p.wild); }
     }
     for (const c of counts.values()) if (c.hi > 60) odd.push(`${id}: Wilderness level ${c.lo}–${c.hi}, by the server's zones`);
-    where.set(id, [...counts.values()].sort((a, b) => b.n - a.n).map(c => [placeText(c), c.n]));
+    // (places that read the same are one: a dungeon's floors, v3.7)
+    const byText = new Map();
+    for (const c of counts.values()) { const t = placeText(c); byText.set(t, (byText.get(t) || 0) + c.n); }
+    where.set(id, [...byText].sort((a, b) => b[1] - a[1]));
     // the map: the window with the most of them in it
     let best = null;
     for (const [, cx, cz] of spawns) {

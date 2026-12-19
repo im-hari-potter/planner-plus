@@ -1,7 +1,7 @@
 // Run with:  node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { METHODS, ITEMS, BANK_GROUPS, SALE_GROUPS, PLACES, CHOICES, UNID_HERBS, ICON_SHEET, MONSTERS, COMBAT_STYLES, ITEM_KINDS } from './gamedata.js';
+import { METHODS, ITEMS, BANK_GROUPS, SALE_GROUPS, PLACES, CHOICES, UNID_HERBS, ICON_SHEET, MONSTERS, MONSTER_ALIASES, COMBAT_STYLES, ITEM_KINDS } from './gamedata.js';
 import { BANK_ICON_SHEET } from './bankread-data.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -2195,12 +2195,16 @@ test("thieving: LostHQ's NPCs, stalls, chests and doors, with the server's own w
   assert.deepEqual([...new Set(th.train.map(m => m.group))], ['NPCs', 'Stalls', 'Chests', 'Doors']);
   assert.deepEqual(rowsOf(th, 'NPCs'), [['Man or woman', 1, 8], ['Farmer', 10, 14.5], ['Digsite workman', 25, 10.4], ['Warrior', 25, 26], ['Rogue', 32, 36.5], ['Guard', 40, 46.8],
     ['Fremennik citizen', 45, 65], ['Knight of Ardougne', 55, 84.3], ['Yanille watchman', 65, 137.5], ['Paladin', 70, 151.8], ['Gnome', 75, 198.3], ['Hero', 80, 273.3]]);
-  assert.deepEqual(rowsOf(th, 'Stalls'), [['Bakery stall', 5, 16], ['Tea stall', 5, 16], ['Rock cake stall', 15, 6.5], ['Silk stall', 20, 24], ['Fur stall', 35, 36], ['Fur stall (Rellekka)', 35, 36],
-    ['Fish stall (Rellekka)', 42, 42], ['Silver stall', 50, 54], ['Spice stall', 65, 81], ['Gem stall', 75, 16]]);
+  // (v3.7, rev 289: Miscellania's and Etceteria's stalls, a tenth of the XP the Rellekka ones give as the server has them,
+  // and Ape Atoll's, Monkey Madness's)
+  assert.deepEqual(rowsOf(th, 'Stalls'), [['Vegetable stall (Miscellania)', 2, 1], ['Vegetable stall (Etceteria)', 2, 1], ['Bakery stall', 5, 16], ['Tea stall', 5, 16],
+    ['Crafting stall (Ape Atoll)', 5, 16], ['Food stall (Ape Atoll)', 5, 16], ['General stall (Ape Atoll)', 5, 16], ['Rock cake stall', 15, 6.5], ['Silk stall', 20, 24], ['Fur stall', 35, 36],
+    ['Fur stall (Rellekka)', 35, 36], ['Fish stall (Rellekka)', 42, 42], ['Fish stall (Miscellania)', 42, 4.2], ['Fish stall (Etceteria)', 42, 4.2], ['Silver stall', 50, 54], ['Spice stall', 65, 81],
+    ['Magic stall (Ape Atoll)', 65, 100], ['Scimitar stall (Ape Atoll)', 65, 210], ['Gem stall', 75, 16]]);
   assert.deepEqual(rowsOf(th, 'Chests'), [['10 coin chest', 13, 7.8], ['Nature rune chest', 28, 25], ['50 coin chest', 43, 125], ['Steel arrowtips chest', 47, 150], ['Blood rune chest', 59, 250], ['Ardougne castle chest', 72, 500]]);
   assert.deepEqual(rowsOf(th, 'Doors'), [['Ardougne house door (10 coin chest)', 1, 3.8], ['Ross house door', 13, 15], ['Ardougne house door (nature rune chest)', 16, 15], ['Magic axe hut door', 23, 25],
     ['Ardougne sewer gate', 31, 25], ['Pirate hideout door', 39, 35], ['Chaos Druid Tower door', 46, 37.5], ['Ardougne castle door', 61, 50], ['Yanille dungeon door', 82, 50]]);
-  assert.equal(th.methods.length, 37, 'rows only: nothing is made on the way');
+  assert.equal(th.methods.length, 46, 'rows only: nothing is made on the way');     // (v3.7: 37, and rev 289's nine stalls)
   assert.equal(BANK_GROUPS.thieving, undefined, 'no bank tab');
   assert.ok(th.train.every(m => Object.keys(m.in).length === 0 && m.kind === 'xp' && !m.chance), 'nothing goes in, and a failed theft is never counted as a try');
   // a lockpick for three doors and one chest: named, never used up
@@ -2212,10 +2216,18 @@ test("thieving: LostHQ's NPCs, stalls, chests and doors, with the server's own w
   assert.equal(note('th_door_axe_hut'), "LostHQ's calculator says 22.5 XP; the server gives 25.");
   // and what only the server has
   const added = th.train.filter(m => /Not on LostHQ's calculator: the server's own level and XP\.$/.test(m.note || '')).map(m => m.id);
-  assert.deepEqual(added, ['th_fremennik', 'th_stall_rockcake', 'th_door_house_10', 'th_door_house_nature']);
+  assert.deepEqual(added, ['th_fremennik', 'th_stall_veg_misc', 'th_stall_veg_etc', 'th_stall_aa_crafting', 'th_stall_aa_food', 'th_stall_aa_general', 'th_stall_rockcake',
+    'th_stall_fish_misc', 'th_stall_fish_etc', 'th_stall_aa_magic', 'th_stall_aa_scimitar', 'th_door_house_10', 'th_door_house_nature']);
   // what waits for a quest isn't a plan's own pick
-  assert.deepEqual(th.train.filter(m => m.aside).map(m => m.id), ['th_fremennik', 'th_stall_fur_rellekka', 'th_stall_fish_rellekka']);
-  for (const m of th.train.filter(x => x.aside)) assert.match(m.note, /Once The Fremennik Trials is done\./, m.id);
+  assert.deepEqual(th.train.filter(m => m.aside).map(m => m.id), ['th_fremennik', 'th_stall_veg_misc', 'th_stall_veg_etc', 'th_stall_aa_crafting', 'th_stall_aa_food', 'th_stall_aa_general',
+    'th_stall_fur_rellekka', 'th_stall_fish_rellekka', 'th_stall_fish_misc', 'th_stall_fish_etc', 'th_stall_aa_magic', 'th_stall_aa_scimitar']);
+  for (const m of th.train.filter(x => x.aside)) {
+    assert.match(m.note, /_aa_/.test(m.id) ? /On Ape Atoll: during Monkey Madness, or after it through Daero/ : /_(misc|etc)$/.test(m.id) ? /the boat there waits for The Fremennik Trials\./ : /Once The Fremennik Trials is done\./, m.id);
+  }
+  // (Ape Atoll's scimitar stall: a steel scimitar 1 in 3, an iron one 2 in 3)
+  const sc = th.train.find(m => m.id === 'th_stall_aa_scimitar').out;
+  assert.deepEqual(Object.keys(sc).sort(), ['iron_scimitar', 'steel_scimitar']);
+  assert.ok(Math.abs(sc.steel_scimitar - 1 / 3) < 1e-6 && Math.abs(sc.iron_scimitar - 2 / 3) < 1e-6, JSON.stringify(sc));
   assert.match(note('th_door_ross'), /^In East Ardougne: the house north of the church/);
 });
 
@@ -2590,7 +2602,7 @@ const bankSteps = plan => plan.fromBank.steps.map(s => [s.id, s.runs]);
 test("magic: LostHQ's spells by how you train with them, with the server's numbers where they differ (v2.9)", () => {
   assert.deepEqual([...new Set(mg.train.map(m => m.group))], ['Combat', 'Curses', 'Utility', 'Enchantment', 'Teleports']);
   assert.deepEqual(rowsOf(mg, 'Combat'), [['Wind Strike', 1, 5.5], ['Water Strike', 5, 7.5], ['Earth Strike', 9, 9.5], ['Fire Strike', 13, 11.5], ['Wind Bolt', 17, 13.5], ['Water Bolt', 23, 16.5],
-    ['Earth Bolt', 29, 19.5], ['Fire Bolt', 35, 22.5], ['Crumble Undead', 39, 49], ['Wind Blast', 41, 25.5], ['Water Blast', 47, 28.5], ['Iban Blast', 50, 30], ['Earth Blast', 53, 31.5],
+    ['Earth Bolt', 29, 19.5], ['Fire Bolt', 35, 22.5], ['Crumble Undead', 39, 24.5], ['Wind Blast', 41, 25.5], ['Water Blast', 47, 28.5], ['Iban Blast', 50, 30], ['Earth Blast', 53, 31.5],
     ['Fire Blast', 59, 34.5], ['Saradomin Strike', 60, 35], ['Claws of Guthix', 60, 35], ['Flames of Zamorak', 60, 35], ['Wind Wave', 62, 36], ['Water Wave', 65, 37.5], ['Earth Wave', 70, 40], ['Fire Wave', 75, 42.5]]);
   assert.deepEqual(rowsOf(mg, 'Curses'), [['Confuse', 3, 13], ['Weaken', 11, 21], ['Curse', 19, 29], ['Bind', 20, 30], ['Snare', 50, 60], ['Vulnerability', 66, 76], ['Enfeeble', 73, 83], ['Entangle', 79, 89], ['Stun', 80, 90]]);
   assert.deepEqual(rowsOf(mg, 'Utility'), [['Bones to Bananas', 15, 25], ['Low Level Alchemy', 21, 31], ['Telekinetic Grab', 33, 43],
@@ -2605,7 +2617,7 @@ test("magic: LostHQ's spells by how you train with them, with the server's numbe
   // where the server and the calculator differ, the row says so
   const said = id => mg.byId.get(id).note.match(/LostHQ's calculator says [^;]+; the server gives [\d.]+\./)?.[0];
   assert.deepEqual(Object.fromEntries(mgAll.filter(m => /LostHQ's calculator says/.test(m.note || '')).map(m => [m.id, said(m.id)])), {
-    mg_crumble_undead: "LostHQ's calculator says 24.5 XP; the server gives 49.", mg_enfeeble: "LostHQ's calculator says 89 XP; the server gives 83.",
+    mg_enfeeble: "LostHQ's calculator says 89 XP; the server gives 83.",
     mg_entangle: "LostHQ's calculator says 90 XP; the server gives 89.", mg_stun: "LostHQ's calculator says 80 XP; the server gives 90.",
     mg_water_orb: "LostHQ's calculator says 56 XP; the server gives 66.", mg_falador_teleport: "LostHQ's calculator says 47 XP; the server gives 48." });
   // and what only the server has
@@ -2689,7 +2701,7 @@ test("magic: a combat spell's XP is for the cast, hit or miss; damage is a choic
   // every cast hitting: half the max hit on average, 2 XP a point (a Fire Strike's max is 8)
   assert.deepEqual([every.byId.get('mg_fire_strike').xp, every.byId.get('mg_fire_strike').parts], [195, [['the cast', 115], ['damage', 80]]]);
   assert.deepEqual([half.byId.get('mg_fire_strike').xp, half.byId.get('mg_fire_strike').parts], [155, [['the cast', 115], ['damage', 40]]]);
-  assert.deepEqual([every.byId.get('mg_fire_wave').xp, every.byId.get('mg_iban_blast').xp, every.byId.get('mg_crumble_undead').xp], [425 + 200, 300 + 250, 490 + 80]);
+  assert.deepEqual([every.byId.get('mg_fire_wave').xp, every.byId.get('mg_iban_blast').xp, every.byId.get('mg_crumble_undead').xp], [425 + 200, 300 + 250, 245 + 150]);     // (rev 289: Crumble Undead 24.5 XP, max hit 15)
   // every spell that does damage has it, the two binds that hit too; nothing else changes
   const hits = mgAll.filter(m => m.opt?.alldmg).map(m => m.id);
   assert.deepEqual(hits, [...mgAll.filter(m => m.group === 'Combat').map(m => m.id), 'mg_snare', 'mg_entangle']);
@@ -2700,7 +2712,7 @@ test("magic: a combat spell's XP is for the cast, hit or miss; damage is a choic
     assert.deepEqual(every.byId.get(m.id).in, m.in, m.id);
   }
   assert.match(mg.byId.get('mg_fire_bolt').note, /^Max hit 12 \(15 with chaos gauntlets\): every point of damage is 2 XP on top of the cast's\. See Damage on the goal\.$/);
-  assert.match(mg.byId.get('mg_crumble_undead').note, /^Only works on skeletons, zombies, ghosts and shades\. Max hit 8:/);
+  assert.match(mg.byId.get('mg_crumble_undead').note, /^Only works on skeletons, zombies, ghosts and shades\. Max hit 15:/);
   assert.match(mg.byId.get('mg_saradomin_strike').note, /^Learnt in the Mage Arena, and cast with the staff of Saradomin in hand\. Hits up to 30 for a while after a Charge, with the god's cape worn too\. Max hit 20:/);
   assert.match(mg.byId.get('mg_iban_blast').note, /^Cast with Iban's staff in hand \(from the Underground Pass\): every cast takes one of the staff's charges\. Max hit 25:/);
   assert.match(CHOICES.magic[1].tip, /^A combat spell gives its XP for the cast, hit or miss, and 2 XP more for every point of damage\..*\(a Fire Strike: 11\.5 \+ 8\)/);
@@ -2966,7 +2978,7 @@ const fight = Object.fromEntries(KILLS.map(k => [k, indexMethods(METHODS.filter(
 const monster = id => MONSTERS.find(m => m.id === id);
 
 test("combat: the monsters are the server's, each once, in bands of combat level (v2.10)", () => {
-  assert.equal(MONSTERS.length, 315);
+  assert.equal(MONSTERS.length, 345);     // (v3.7, rev 289: 315 in rev 274)
   assert.equal(new Set(MONSTERS.map(m => m.id)).size, MONSTERS.length);
   // by combat level, then name, then hitpoints
   for (let i = 1; i < MONSTERS.length; i++) {
@@ -2974,20 +2986,20 @@ test("combat: the monsters are the server's, each once, in bands of combat level
     assert.ok(a.level < b.level || (a.level === b.level && (a.name.localeCompare(b.name) < 0 || (a.name === b.name && a.hp < b.hp))), `${a.id} before ${b.id}`);
   }
   assert.deepEqual(MONSTERS.reduce((a, m) => ({ ...a, [m.group]: (a[m.group] || 0) + 1 }), {}),
-    { 'Level 1–10': 58, 'Level 11–20': 48, 'Level 21–30': 49, 'Level 31–50': 67, 'Level 51–80': 44, 'Level 81–110': 30, 'Level 111 and up': 19 });
+    { 'Level 1–10': 61, 'Level 11–20': 49, 'Level 21–30': 51, 'Level 31–50': 70, 'Level 51–80': 47, 'Level 81–110': 34, 'Level 111 and up': 33 });
   for (const m of MONSTERS) {
     const [lo, hi] = m.group === 'Level 111 and up' ? [111, Infinity] : m.group.match(/\d+/g).map(Number);
     assert.ok(m.level >= lo && m.level <= hi && m.hp > 0 && m.n >= 1 && Number.isInteger(m.hp) && Number.isInteger(m.n), m.id);
   }
   // the ones everybody knows: name, combat level, hitpoints, how many the world has, what they leave to bury
   const known = id => { const m = monster(id); return [m.name, m.level, m.hp, m.n, m.bones || null]; };
-  assert.deepEqual(known('chicken_1'), ['Chicken', 1, 3, 65, 'bones']);
+  assert.deepEqual(known('chicken_1'), ['Chicken', 1, 3, 80, 'bones']);     // (rev 289: Miscellania's too)
   assert.deepEqual(known('cow_2'), ['Cow', 2, 8, 52, 'bones']);
   assert.deepEqual(known('al_kharid_warrior_9'), ['Al-Kharid warrior', 9, 19, 9, 'bones']);
   assert.deepEqual(known('giant_28'), ['Giant', 28, 35, 27, 'big_bones']);
-  assert.deepEqual(known('moss_giant_42'), ['Moss giant', 42, 60, 22, 'big_bones']);
+  assert.deepEqual(known('moss_giant_42'), ['Moss giant', 42, 60, 42, 'big_bones']);     // (rev 289: the Karamja Dungeon's too)
   assert.deepEqual(known('lesser_demon_82'), ['Lesser demon', 82, 79, 34, null]);
-  assert.deepEqual(known('fire_giant_86'), ['Fire giant', 86, 111, 15, 'big_bones']);
+  assert.deepEqual(known('fire_giant_86'), ['Fire giant', 86, 111, 28, 'big_bones']);
   assert.deepEqual(known('blue_dragon_111'), ['Blue dragon', 111, 105, 10, 'dragon_bones']);
   assert.deepEqual(known('king_black_dragon_276'), ['King black dragon', 276, 240, 1, 'dragon_bones']);
   // what turns up by turning into it is counted by what it was: 15 rocks and 19 small ones are 34 rock crabs
@@ -2997,7 +3009,10 @@ test("combat: the monsters are the server's, each once, in bands of combat level
   // where the server and LostHQ's data differ, the server's: two skeletons whose level and hitpoints LostHQ has swapped
   assert.deepEqual([known('skeleton_21').slice(1, 3), known('skeleton_25').slice(1, 3)], [[21, 24], [25, 17]]);
   // the same name and level with different hitpoints: the id says which, and so does the row's name
-  assert.deepEqual(MONSTERS.filter(m => m.twin).map(m => m.id), ['blood_blamish_snail_20_10', 'blood_blamish_snail_20_13', 'bruise_blamish_snail_20_12', 'bruise_blamish_snail_20_15', 'guard_37_40', 'guard_37_50']);
+  assert.deepEqual(MONSTERS.filter(m => m.twin).map(m => m.id), ['rooster_2_5', 'rooster_2_7', 'blood_blamish_snail_20_10', 'blood_blamish_snail_20_13', 'bruise_blamish_snail_20_12', 'bruise_blamish_snail_20_15',
+    'guard_37_40', 'guard_37_50', 'ice_troll_120_80', 'ice_troll_120_100', 'ice_troll_120_120']);
+  // (v3.7) an id the revision changed is read as its new one: the ice giant's level (49 in rev 274), Lumbridge's rooster (a twin now)
+  assert.deepEqual(MONSTER_ALIASES, { ice_giant_49: 'ice_giant_53', rooster_2: 'rooster_2_7' });
   for (const m of MONSTERS) assert.equal(m.id, `${m.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}_${m.level}${m.twin ? `_${m.hp}` : ''}`, m.id);
   // what they leave is something Prayer buries, or nothing
   const buried = new Set(pr.train.map(m => Object.keys(m.in)[0]));
@@ -3006,7 +3021,7 @@ test("combat: the monsters are the server's, each once, in bands of combat level
   // data where it had the monster: 200 left bones and 26 big bones, 67 nothing. Thirteen quest and
   // minigame foes leave nothing by the server: the Kalphite Queen, Elvarg, Dad, the tower archers…)
   assert.deepEqual(MONSTERS.reduce((a, m) => ({ ...a, [m.bones || 'none']: (a[m.bones || 'none'] || 0) + 1 }), {}),
-    { bones: 188, none: 80, mm_normal_monkey_bones: 1, bat_bones: 2, wolf_bones: 11, big_bones: 25, babydragon_bones: 1, tbwt_jogre_bones: 1, dragon_bones: 5, tbwt_beast_bones: 1 });
+    { bones: 195, none: 91, mm_normal_monkey_bones: 1, bat_bones: 2, wolf_bones: 13, big_bones: 31, babydragon_bones: 2, tbwt_jogre_bones: 1, dragon_bones: 8, tbwt_beast_bones: 1 });
   for (const id of ['kalphite_queen_333', 'elvarg_83', 'dad_101', 'tower_archer_19', 'otherworldly_being_64']) assert.equal(MONSTERS.find(m => m.id === id).bones, undefined, id);
 });
 
@@ -3032,10 +3047,10 @@ test('combat: a monster with a catch says so, and is not what a plan picks by it
     ['chronozon_170', 25, undefined, 'The server gives 2.5% of the usual XP for it.']]);
   // kept standing by a script, not the map
   assert.deepEqual(MONSTERS.filter(m => /Ranging Guild|Taverley/.test(m.note || '')).map(m => [m.id, m.n]), [['suit_of_armour_19', 2], ['tower_archer_19', 6], ['tower_archer_34', 6], ['tower_archer_49', 6], ['tower_archer_64', 6]]);
-  // aside: fewer than five in the world, a catch, or an XP rule of its own. 120 of the 315
+  // aside: fewer than five in the world, a catch, or an XP rule of its own. 129 of the 345 (rev 274: 120 of the 315)
   const catches = new Set(['man_24', 'woman_24', 'ghast_30', 'battle_mage_54']);
   for (const m of MONSTERS) assert.equal(!!m.aside, m.n < 5 || catches.has(m.id) || m.mult != null || !!m.flat || m.note === 'Its quest decides when you can attack it.', m.id);
-  assert.deepEqual([MONSTERS.filter(m => m.aside).length, MONSTERS.filter(m => m.n < 5).length, MONSTERS.filter(m => m.n === 1).length], [120, 116, 76]);
+  assert.deepEqual([MONSTERS.filter(m => m.aside).length, MONSTERS.filter(m => m.n < 5).length, MONSTERS.filter(m => m.n === 1).length], [129, 125, 78]);
   // (a shade, or a tower archer, is as good as any other)
   assert.ok(!monster('loar_shade_40').aside && !monster('tower_archer_34').aside && !monster('rock_crab_13').aside);
 });
@@ -3050,8 +3065,8 @@ test("combat: what a point of damage gives is the server's sum for the style, an
     ranged: [{ id: 'rapid', name: 'Accurate or Rapid', gives: { ranged: 400, hitpoints: 133 } }, { id: 'longrange', name: 'Longrange', gives: { ranged: 200, defence: 200, hitpoints: 133 } }],
   });
   // a row a monster in each of the five skills; the battle mages, which only Magic can hit, in Hitpoints alone
-  assert.deepEqual(KILLS.map(k => fight[k].train.length), [314, 314, 314, 315, 314]);
-  assert.deepEqual(KILLS.map(k => fight[k].methods.length), [314, 314, 314, 315, 314], 'nothing but monsters');
+  assert.deepEqual(KILLS.map(k => fight[k].train.length), [344, 344, 344, 345, 344]);
+  assert.deepEqual(KILLS.map(k => fight[k].methods.length), [344, 344, 344, 345, 344], 'nothing but monsters');
   assert.ok(KILLS.every(k => hasCalculator(k)));
   assert.ok(fight.hitpoints.byId.has('hp_battle_mage_54') && !fight.attack.byId.has('at_battle_mage_54') && !fight.ranged.byId.has('rg_battle_mage_54'));
   // a giant has 35 hitpoints: 140 XP in the skill its style trains, 46.5 Hitpoints XP (35 x 1.33, down to a tenth)
@@ -3078,7 +3093,7 @@ test("combat: what a point of damage gives is the server's sum for the style, an
       if (!mon.mult && !mon.flat) assert.ok(m.xp === mon.hp * 40 || (m.xp <= mon.hp * 13.3 && m.xp > mon.hp * 13.3 - 1), m.id);
     }
   }
-  assert.equal(rows, 314 * 4 + 315);
+  assert.equal(rows, 344 * 4 + 345);
   assert.equal(METHODS.filter(m => KILLS.includes(m.skill)).length, rows);
   assert.equal(new Set(METHODS.map(m => m.id)).size, METHODS.length, 'every row has an id of its own');
   // the Black Knight Titan: 1 XP a point of damage whatever the style, Hitpoints as usual (142 hitpoints)
@@ -3119,7 +3134,7 @@ test('combat: a plan counts kills: the monster you pick, a mix of them, and noth
   assert.equal(mix.fill.segments[0].runs, Math.ceil((toGo - 200 * 3160 - 500 * 4440) / 2400));
   // nothing picked and no group to go by: the most XP a kill that isn't set aside (the page picks by combat level instead)
   const best = planGoal(fight.attack, goal).fill.id;
-  assert.equal(best, 'at_black_demon_172');                  // (there are only four black dragons)
+  assert.equal(best, 'at_iron_dragon_189');                  // (rev 289: the Karamja Dungeon's; there are only four steel dragons, and four black ones)
   assert.ok(!fight.attack.byId.get(best).aside && fight.attack.train.filter(m => !m.aside).every(m => m.xp <= fight.attack.byId.get(best).xp));
   // nothing has a price, whatever the prices say
   for (const r of planGoal(fight.ranged, { ...goal, priceOf: () => 1000 }).table) assert.deepEqual([r.econ.net, r.econ.cost, r.econ.value, r.have], [0, 0, 0, 0], r.id);
@@ -3131,15 +3146,16 @@ test('combat: a plan counts kills: the monster you pick, a mix of them, and noth
 test('combat: the search finds a monster by words of its name, and by its combat level (v2.10)', () => {
   const find = text => fight.attack.train.filter(m => searchHit(m.short.toLowerCase(), m.cb, searchTerms(text))).map(m => m.name);
   assert.deepEqual(find('giant'), ['Giant spider (level 2)', 'Giant rat (level 3)', 'Giant rat (level 6)', 'Blessed Giant rat (level 9)', 'Giant bat (level 27)', 'Giant spider (level 27)', 'Giant (level 28)',
-    'Moss giant (level 42)', 'Ice giant (level 49)', 'Fire giant (level 86)']);
+    'Moss giant (level 42)', 'Ice giant (level 53)', 'Fire giant (level 86)']);
   assert.deepEqual(find('  MOSS  '), ['Moss giant (level 42)']);
   assert.deepEqual(find('skeleton 22'), ['Skeleton (level 22)']);
   assert.deepEqual(find('22 skel'), ['Skeleton (level 22)'], 'in any order');
   assert.deepEqual(find('28'), ['Giant (level 28)', 'Hobgoblin (level 28)', 'Kalphite Worker (level 28)', 'Pit Scorpion (level 28)', 'Soldier (level 28)', 'Terrorbird (level 28)', 'Tower guard (level 28)']);
   assert.deepEqual(find('8'), ['Barbarian woman (level 8)', 'Dark warrior (level 8)'], 'a number is a level, not part of one');
-  assert.deepEqual(find('dragon'), ['Baby blue dragon (level 48)', 'Green dragon (level 79)', 'Blue dragon (level 111)', 'Red dragon (level 152)', 'Black dragon (level 227)', 'King black dragon (level 276)']);
+  assert.deepEqual(find('dragon'), ['Baby blue dragon (level 48)', 'Baby red dragon (level 65)', 'Green dragon (level 79)', 'Blue dragon (level 111)', 'Bronze dragon (level 131)', 'Red dragon (level 152)',
+    'Iron dragon (level 189)', 'Black dragon (level 227)', 'Steel dragon (level 246)', 'King black dragon (level 276)']);
   assert.deepEqual([find('zzz'), find('giant 500')], [[], []]);
-  assert.equal(find('').length, 314, 'nothing typed: everything');
+  assert.equal(find('').length, 344, 'nothing typed: everything');
   assert.deepEqual([searchTerms(null), searchTerms('  '), searchTerms('Fire  Giant')], [[], [], ['fire', 'giant']]);
 });
 

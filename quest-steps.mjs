@@ -1,6 +1,10 @@
 // Written for Planner+ (v3.6): for each quest (the server's quest list name for it), the quests it needs done
 // first, a few short steps and what it unlocks. The full guides are LostHQ's; these only say what's done where.
 // Keyed by the server's questlist component; the two miniquests have keys of their own.
+// (v3.7) Rev 289's five new quests: their quests and skills are the checks the server's scripts make before
+// they start (Haunted Mine's stat_base(crafting) < 35, Troll Romance's stat(agility) < 28 and so on), what they
+// take its inv_total checks, what they give its rewards. LostHQ has no guides for them yet: GUIDES (below) says
+// what its guide would, and links the OSRS Wiki's.
 export const MINIQUESTS = [
   { key: 'barcrawl', name: "Alfred Grimhand's Barcrawl", lhq: 'barcrawl' },
   { key: 'magearena', name: 'Mage Arena', lhq: 'magearena' },
@@ -596,6 +600,69 @@ export const STEPS = {
       'Take the ball back to the boy.',
     ],
   },
+  // ── (v3.7) Rev 289 ──
+  misc: {
+    added: 289,
+    quests: ['hero', 'viking'],
+    steps: [
+      'Talk to King Vargas in Miscellania\'s castle: take the boat from Rellekka\'s pier. Advisor Ghrim tells you more.',
+      'Make peace with Etceteria: Queen Sigrid wants a new anthem. Prince Brand writes an awful one, Advisor Ghrim corrects it, and the queen gives you a treaty.',
+      'The king needs a giant pen to sign it: Derrik makes a giant nib from an iron bar; put it on any logs.',
+      'Win Princess Astrid\'s (or Prince Brand\'s) heart: talk, dance, and give flowers from the flower girl, a bow, then a ring (gold or better).',
+      'Win over the people, to 75% approval: chop the maples, mine the coal, fish with Frodi, or weed the herb patch (Herblore 35, with a sickle). Stealing from the stalls lowers it.',
+      'Go back to King Vargas: Miscellania is yours, its coffers 10,000 coins to start.',
+    ],
+    unlocks: 'Managing Miscellania: your subjects gather maple logs, coal, fish or herbs every day (the Kingdom tab)',
+  },
+  mm: {
+    added: 289,
+    quests: ['tree', 'grandtree'],
+    steps: [
+      'Talk to King Narnode Shareen in the Grand Tree: his 10th squad has gone missing. Daero, by the glider hangar, sends you after them.',
+      'Waydar flies you to Crash Island, and Lumdo sails you to Ape Atoll.',
+      'In Marim, find Garkor and his squad. Zooknock, in the temple\'s dungeon, can make you look like a monkey: a monkey amulet (a gold bar, the monkey amulet mould and monkey dentures) and a monkey talisman.',
+      'As a monkey, win King Awowogei\'s trust, with a monkey from Karamja, and learn what the squad was sent for.',
+      'Back at the Grand Tree, kill the Jungle Demon (level 195) with the squad. Magic does best.',
+      'King Narnode gives you 10,000 coins and 3 diamonds: the quest is done. Daero\'s training is when you next talk to him, as late as you like: 35,000 XP in Strength and Hitpoints and 20,000 in Attack and Defence, or the other way round (Defence either way). He\'s your way back to Ape Atoll, after it.',
+    ],
+    unlocks: 'Ape Atoll and its greegrees (back there through Daero, once you\'ve had his training); 3 diamonds and 10,000 coins',
+  },
+  hauntedmine: {
+    added: 289,
+    quests: ['priestperil'],
+    steps: [
+      'Talk to the Zealot outside the abandoned mine south-west of Mort\'ton.',
+      'Squeeze in through the cart tunnel (Agility 15) and work your way down: the lift, the mine carts and their points, and the valves.',
+      'Find the lift key and the glowing fungus in the depths; Treus Dayth (level 95) haunts the crystals at the bottom: beat him.',
+      'Cut a crystal with a chisel (Crafting 35) and string it: the Salve amulet.',
+    ],
+    unlocks: 'The Salve amulet: worn against the undead, melee only. Lost City\'s 2005 files make it 6/7 of your accuracy and max hit, a seventh less (likely a slip: 2005\'s game gave a sixth more); the DPS tab goes by the server',
+  },
+  troll_love: {
+    added: 289,
+    quests: ['troll'],
+    steps: [
+      'Talk to Ug in the Troll Stronghold: he loves Aga, and she wants a rare trollweiss flower from the top of Trollweiss Mountain.',
+      'Dunstan in Burthorpe makes you a sled: bring him a maple or yew log, an iron bar and a rope.',
+      'Make sled wax (swamp tar on a bucket of wax, with a cake tin to put it in) and wax the sled.',
+      'Wear the sled and slide down from the top of the mountain (Agility 28), and pick the flower.',
+      'Aga\'s other suitor, Arrg (level 113), wants a fight: beat him.',
+      'Tell Ug.',
+    ],
+    unlocks: '7 uncut gems: a diamond, 2 rubies and 4 emeralds',
+  },
+  routequest: {
+    added: 289,
+    quests: ['druidspirit'],
+    steps: [
+      'Talk to Vanstrom Klause in Canifis\'s pub: he\'s looking for the Myreque.',
+      'Take the boat into Mort Myre (10 coins) and answer Curpile Fyod\'s questions about the Myreque.',
+      'Mend the three broken bridges in the swamp with planks and nails (Agility 25).',
+      'Find the Myreque\'s hideout and give them the steel weapons: a longsword, two swords, a mace, a warhammer and a dagger.',
+      'Vanstrom shows his true face: kill the skeleton hellhound (level 97) he leaves you with.',
+    ],
+    unlocks: 'A quick way to Mort\'ton, by boat',
+  },
   // ── Miniquests ──
   barcrawl: {
     steps: [
@@ -612,5 +679,45 @@ export const STEPS = {
       'Pray at the statues for a god cape.',
     ],
     unlocks: 'A god cape and the god spells',
+  },
+};
+
+// (v3.7) What LostHQ's guide would say, for the quests it has no guide for yet: [item, words for it, more, its name]
+// as the build makes them; guide: the OSRS Wiki's (the same quests, three years on).
+export const GUIDES = {
+  misc: {
+    difficulty: 'Experienced', length: 'Long', start: 'King Vargas, Miscellania castle (the boat from Rellekka\'s pier)',
+    skills: {}, needQp: 0,
+    items: [['iron_bar', null, null, 'Iron bar'], ['logs', 'Any logs', null, 'Logs'], ['coins', 'Coins', 'for flowers from the flower girl', 'Coins'], ['shortbow', 'Any bow', null, 'Shortbow'], ['gold_ring', 'A ring', 'gold or better', 'Gold ring']],
+    needs: ['75% approval in Miscellania: Woodcutting for its maples, Mining for its coal, Fishing, or Herblore 35 and a sickle for its herb patch'],
+    guide: 'https://oldschool.runescape.wiki/w/Throne_of_Miscellania',
+  },
+  mm: {
+    difficulty: 'Master', length: 'Long', start: 'King Narnode Shareen, the Grand Tree',
+    skills: {}, needQp: 0,
+    items: [['gold_bar', null, null, 'Gold bar'], ['ball_of_wool', null, null, 'Ball of wool'], ['banana', '5 bananas', null, 'Banana']],
+    needs: ['The Jungle Demon (level 195) to kill: combat runes for it'],
+    guide: 'https://oldschool.runescape.wiki/w/Monkey_Madness_I',
+  },
+  hauntedmine: {
+    difficulty: 'Experienced', length: 'Medium', start: 'The Zealot, outside the abandoned mine south-west of Mort\'ton',
+    skills: { crafting: 35, agility: 15 }, needQp: 0,
+    items: [['chisel', null, null, 'Chisel']],
+    needs: ['Treus Dayth (level 95) to beat'],
+    guide: 'https://oldschool.runescape.wiki/w/Haunted_Mine',
+  },
+  troll_love: {
+    difficulty: 'Experienced', length: 'Medium', start: 'Ug, the Troll Stronghold',
+    skills: { agility: 28 }, needQp: 0,
+    items: [['maple_logs', 'A maple or yew log', null, 'Maple logs'], ['iron_bar', null, null, 'Iron bar'], ['rope', null, null, 'Rope'], ['swamp_tar', null, null, 'Swamp tar'], ['bucket_wax', null, null, 'Bucket of wax'], ['cake_tin', null, null, 'Cake tin']],
+    needs: ['Arrg (level 113) to beat'],
+    guide: 'https://oldschool.runescape.wiki/w/Troll_Romance',
+  },
+  routequest: {
+    difficulty: 'Intermediate', length: 'Medium', start: 'Vanstrom Klause, Canifis\'s pub',
+    skills: { agility: 25 }, needQp: 0,
+    items: [['steel_longsword', null, null, 'Steel longsword'], ['steel_sword', '2 steel swords', null, 'Steel sword'], ['steel_mace', null, null, 'Steel mace'], ['steel_warhammer', null, null, 'Steel warhammer'], ['steel_dagger', null, null, 'Steel dagger'], ['woodplank', '6 planks', null, 'Plank'], ['nails', 'Nails', 'at least 10 a plank', 'Nails'], ['hammer', null, null, 'Hammer'], ['coins', '10 coins', null, 'Coins']],
+    needs: ['A skeleton hellhound (level 97) to kill'],
+    guide: 'https://oldschool.runescape.wiki/w/In_Search_of_the_Myreque',
   },
 };

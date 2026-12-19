@@ -7,7 +7,7 @@
 
 import { apiXp } from './skills.js';
 
-export const LIVE_API = 'https://2004.lostcity.rs/api/hiscores';
+export const LIVE_API = 'https://2005.lostcity.rs/api/hiscores';
 
 export class ApiError extends Error {
   /** kind: 'blocked' | 'network' | 'ratelimited' | 'server' | 'badname' | 'cancelled' */
@@ -75,7 +75,7 @@ export function parseProfile(name, rows, fetchedAt = Date.now()) {
 
 // ── The queue ─────────────────────────────────────────────────────────────
 // `routes` are the ways to reach the API, tried in order until one works:
-//   - straight to 2004.lostcity.rs (always works inside LostKit; in a normal
+//   - straight to 2005.lostcity.rs (always works inside LostKit; in a normal
 //     browser only if Lost City allows other websites to read it)
 //   - a relay on this page's own site, at ./api/hiscores (set up by the
 //     _redirects file when the site is hosted on Netlify)

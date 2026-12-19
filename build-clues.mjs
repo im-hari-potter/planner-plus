@@ -375,14 +375,14 @@ export async function buildClues(content, lhq) {
   const puzzleWindow = { cols: 5, rows: 5, pitchX: 37, pitchY: 37, x: 4 + Number(puzzleIf.x), y: 4 + Number(puzzleIf.y) };
 
   // ── (v3.6.1) Reading a casket's screenshot: the reward window, and every reward's icon ──
-  // The window (trail_reward.if): its items in a grid of 3 by 2 slots of 32 pixels, side by side (no margin), at 239, 89
+  // The window (trail_reward.if): its items in a grid of 3 by 2 slots (v3.7, rev 289: 3 by 3) of 32 pixels, side by side (no margin), at 239, 89
   // in the main view; the client draws the main view at 4, 4 on the game canvas. Trail_complete opens it, and the
   // items go into your inventory only as it closes (trail_give_reward is a normal queue: it waits for the window).
   const rewardIf = parseConfig(trail('interfaces/trail_reward.if')).get('inv');
-  need(rewardIf?.type === 'inv' && rewardIf.width === '3' && rewardIf.height === '2' && !rewardIf.margin, 'the reward window\'s grid reads differently now');
+  need(rewardIf?.type === 'inv' && rewardIf.width === '3' && ['2', '3'].includes(rewardIf.height) && !rewardIf.margin, 'the reward window\'s grid reads differently now');
   const helper = trail('scripts/trail_clue_helper.rs2');
   need(/inv_transmit\(trail_rewardinv, trail_reward:inv\);\s*if_openmain\(trail_reward\);\s*queue\(trail_give_reward, 0, 0\);/.test(helper), 'the reward window opens differently now');
-  const window = { cols: 3, rows: 2, pitchX: 32, pitchY: 32, x: 4 + Number(rewardIf.x), y: 4 + Number(rewardIf.y) };
+  const window = { cols: 3, rows: Number(rewardIf.height), pitchX: 32, pitchY: 32, x: 4 + Number(rewardIf.x), y: 4 + Number(rewardIf.y) };
   // Each reward's look: its own icon; noted, its note's (cert_<item>); coins by how many (the coins' count1 to count9
   // switch to coins_2 … coins_10000). Rewards that look the same share a cell (also).
   const looks = new Map(), cells = [], entries = [];

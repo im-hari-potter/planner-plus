@@ -9,7 +9,7 @@ import { readFile, writeFile, appendFile, access } from 'node:fs/promises';
 import { findTotal, PAGE_SIZE } from './totals-core.js';
 import { CATEGORY_IDS, SKILL_BY_ID } from './skills.js';
 
-const API = process.env.HISCORES_API || 'https://2004.lostcity.rs/api/hiscores';
+const API = process.env.HISCORES_API || 'https://2005.lostcity.rs/api/hiscores';
 const OUT = new URL('./totals.json', import.meta.url);
 const SEED = new URL('./totals-seed.json', import.meta.url);
 const HISTORY = new URL('./totals-history.csv', import.meta.url);
@@ -84,6 +84,15 @@ for (const id of CATEGORY_IDS) {
 
 if (failures === CATEGORY_IDS.length) {
   console.error('Every category failed; the API may be blocking this runner. Keeping the old file.');
+  process.exit(1);
+}
+
+// 2005 forked from 2004 on 19 December 2026, and a world's hiscores fill up as
+// its players log out. Until the Overall count reaches half the last one, keep
+// the old counts: a Top % out of a handful of players would mean nothing.
+const before = Number(previous.totals?.[0]);
+if (before && !(totals[0] >= before / 2)) {
+  console.error(`Overall is ${totals[0] ?? 'unknown'}, under half the last count (${before}); keeping the old file.`);
   process.exit(1);
 }
 

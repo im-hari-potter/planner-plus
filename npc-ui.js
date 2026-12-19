@@ -27,7 +27,7 @@
 import { SLAYER, SKILL_BY_KEY, MAX_LEVEL } from './skills.js';
 import { ITEMS, MONSTERS, UNID_HERBS, METHODS } from './gamedata.js';
 import { NPC_INFO, NPC_PICS, NPC_MAPS } from './npcdata.js';
-import { killDrops, killXp, KILL_STYLES, atLeastOne, dryChance, killsFor, luck, rateText, styleOfSkillGoal, MONSTER_BY_ID, CLEAN_HERBS, COUNTED_SKILLS, xpGained, killsXp, killsFromHp, leftOver, guessAlchs, coinsDropped } from './loot.js';
+import { killDrops, killXp, KILL_STYLES, atLeastOne, dryChance, killsFor, luck, rateText, styleOfSkillGoal, MONSTER_BY_ID, CLEAN_HERBS, COUNTED_SKILLS, xpGained, killsXp, killsFromHp, leftOver, guessAlchs, coinsDropped, monsterId } from './loot.js';
 import { levelForXp10, MAX_XP10 } from './planner.js';
 import { highAlch } from './prices.js';
 import { store, snapshots } from './store.js';
@@ -1744,6 +1744,7 @@ export function createNpcUi(P) {
   // ── Moving around ───────────────────────────────────────────────────────
   // (id: a monster, or none for the list)
   function showNpc(id, plan = false) {
+    id = monsterId(id);
     N.open = id && MONSTER_BY_ID.has(id) ? id : null;
     if (S.tab === 'npcs' && !$('view-npcs')?.hidden) { renderNpcs(); P.routeChanged(); window.scrollTo({ top: 0 }); }
     if (plan && N.open) document.querySelector('#npcs-body [data-npc-kills]')?.focus();

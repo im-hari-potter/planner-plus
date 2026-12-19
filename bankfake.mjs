@@ -9,8 +9,9 @@ export const atlas = decodePng(readFileSync(new URL('./bankicons.png', import.me
 const TRACK = 0x23201b, GRIP = 0x4d4233, GRIP_HI = 0x766654, GRIP_LO = 0x332d25;
 
 // items: [{ slot, icon (a BANK_ICONS slug), count }]; brightness bends icon colours
-export function fakeBank({ items, scroll = 0, width = 765, height = 503, viewX = 41, viewY = 59, brightness = 1 }) {
-  const L = BANK_LAYOUT;
+// (v3.7) size: the bank's rows and scroll, 2004's (the layout's own) or 2005's (BANK_2005: 288 slots)
+export function fakeBank({ items, scroll = 0, width = 765, height = 503, viewX = 41, viewY = 59, brightness = 1, size = null }) {
+  const L = size ? { ...BANK_LAYOUT, ...size } : BANK_LAYOUT;
   const img = { width, height, data: Buffer.alloc(width * height * 4) };
   const set = (x, y, c, clip = null) => {
     if (x < 0 || y < 0 || x >= width || y >= height) return;

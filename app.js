@@ -16,7 +16,7 @@ import { createPlanner } from './planner-ui.js';
 import { sortable } from './sortable.js';
 import { tableScrolls, restoreTableScrolls } from './tablesort.js';
 
-const VERSION = '3.6.2';
+const VERSION = '3.7.0';
 const MAX_COMPARE = 5;
 
 // How to reach the API:
@@ -37,10 +37,10 @@ const prices = new Prices(LOCAL
   ? { origin: new URL('market', location.href).href, routes: ['page', 'api'], gapMs: 50 }
   : { origin: LIVE_MARKET, routes: isElectron() ? ['page', 'api'] : ['api'] });
 if (LOCAL) window.__skills = { prices };                   // for the test scripts
-const TABS = ['lookup', 'compare', 'gains', 'leaders', 'goals', 'bank', 'prices', 'gear', 'npcs', 'quests', 'clues'];
-const PLAN_TABS = ['goals', 'bank', 'prices', 'gear', 'npcs', 'quests', 'clues'];
-// (v3.6) the tabs on More's row: shown while one of them is open, or More is pressed
-const MORE_TABS = ['quests', 'clues'];
+const TABS = ['lookup', 'compare', 'gains', 'leaders', 'goals', 'bank', 'prices', 'gear', 'npcs', 'quests', 'clues', 'kingdom'];
+const PLAN_TABS = ['goals', 'bank', 'prices', 'gear', 'npcs', 'quests', 'clues', 'kingdom'];
+// (v3.6) the tabs on More's row: shown while one of them is open, or More is pressed (v3.7: and Kingdom)
+const MORE_TABS = ['quests', 'clues', 'kingdom'];
 
 // ── State ────────────────────────────────────────────────────────────────
 const prefs = store.get('prefs', {});
@@ -698,7 +698,7 @@ function renderCompare() {
     let sub;
     if (c.p) {
       const cb = combatFromProfile(levelsOf(c.p), c.p.stats[0]?.level);
-      sub = `Combat ${combatText(cb)} · Total ${c.p.stats[0] ? fmt(c.p.stats[0].level) : '?'}`;
+      sub = `Combat ${combatText(cb)} · Total ${c.p.stats[0] ? fmt(c.p.stats[0].level) : '?'} · <button type="button" class="linkish pvp-go" data-pvp="${esc(c.p.name)}" title="${esc(`Your gear against ${c.p.name}'s on the DPS tab: max hits, how often each lands, and the chance you win`)}">⚔ DPS</button>`;
     } else if (c.loading) sub = '<span class="pending">Loading…</span>';
     else sub = `<span class="c-lose">${esc(c.err || 'Not loaded')}</span>`;
     const key = 'p:' + c.safe;
@@ -1223,6 +1223,9 @@ function wire() {
     if (star) { players.toggleSaved(star.dataset.star); renderLookup(); return; }
     const remove = t.closest('[data-remove]');
     if (remove) { removeFromCompare(remove.dataset.remove); return; }
+    // (v3.7) a compared player on the DPS tab
+    const pvp = t.closest('[data-pvp]');
+    if (pvp) { planner.fightPlayer(pvp.dataset.pvp, state.compare.profiles[toSafeName(pvp.dataset.pvp)] || null); return; }
     const look = t.closest('[data-lookup]');
     if (look) { doLookup(look.dataset.lookup); return; }
     const add = t.closest('[data-add]');
@@ -1367,7 +1370,7 @@ function wire() {
   $('restore-go').addEventListener('click', () => {
     try {
       const res = importBackup($('restore-text').value);
-      showMsg('settings-msg', `Restored: ${res.snaps} snapshots, ${res.playersAdded} saved players, ${res.goals} goals, ${res.banks} bank${res.banks === 1 ? '' : 's'}, ${res.gear} account${res.gear === 1 ? '\'s' : 's\''} gear, ${res.quests} account${res.quests === 1 ? '\'s' : 's\''} quests and ${res.clues} account${res.clues === 1 ? '\'s' : 's\''} clues added.`, 'ok');
+      showMsg('settings-msg', `Restored: ${res.snaps} snapshots, ${res.playersAdded} saved players, ${res.goals} goals, ${res.banks} bank${res.banks === 1 ? '' : 's'}, ${res.gear} account${res.gear === 1 ? '\'s' : 's\''} gear, ${res.quests} account${res.quests === 1 ? '\'s' : 's\''} quests, ${res.clues} account${res.clues === 1 ? '\'s' : 's\''} clues and ${res.kingdoms} kingdom${res.kingdoms === 1 ? '' : 's'} added.`, 'ok');
       renderSettings(); render();
     } catch (err) { showMsg('settings-msg', esc(err.message), 'error'); }
   });

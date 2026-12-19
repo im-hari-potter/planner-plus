@@ -6,9 +6,11 @@
 // (2004.losthq.rs, GPL-3.0; the guides are RuneHQ's from 2004): its quest guides' "Items & Skills Needed"
 // lists, read here. The quests a quest needs done first, the short steps and what it unlocks are written
 // for Planner+ (quest-steps.mjs). A file that reads differently stops the build. RuneScape is (c) Jagex Ltd.
+// (v3.7) Rev 289 (the game from 19 December 2026: up to 17 January 2005). A quest LostHQ has no guide for yet
+// takes what its guide would say from quest-steps.mjs's GUIDES, and links the OSRS Wiki's.
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { STEPS } from './quest-steps.mjs';
+import { STEPS, GUIDES } from './quest-steps.mjs';
 
 export const SKILL_NAMES = ['attack', 'defence', 'strength', 'hitpoints', 'ranged', 'prayer', 'magic', 'cooking', 'woodcutting', 'fletching', 'fishing',
   'firemaking', 'crafting', 'smithing', 'mining', 'herblore', 'agility', 'thieving', 'runecraft'];
@@ -46,9 +48,10 @@ export async function serverQuests(content) {
   const done = new Map();                      // comp -> { qp constant, xp: { skill: xp } }
   for (const f of files) {
     const t = await text(f);
-    if (!t.includes('send_quest_complete(questlist:')) continue;
+    if (!/send_quest_complete2?\(questlist:/.test(t)) continue;
     for (const block of t.replace(/\/\/[^\n]*/g, '').split(/^(?=\[)/m)) {
-      for (const m of block.matchAll(/~send_quest_complete\(questlist:(\w+), *\w+, *\d+, *\^(\w+)_questpoints,/g)) {
+      // (v3.7: send_quest_complete2 too, and a number for the quest points, as Haunted Mine's)
+      for (const m of block.matchAll(/~send_quest_complete2?\(questlist:(\w+), *\w+, *\d+, *(?:\^(\w+)_questpoints|\d+),/g)) {
         const xp = {};
         for (const s of block.matchAll(/stat_advance\((\w+), *(\d+)\);/g)) {
           if (!SKILL_NAMES.includes(s[1])) throw new Error(`quests: ${m[1]} gives XP in ${s[1]}?`);
@@ -56,7 +59,7 @@ export async function serverQuests(content) {
         }
         const was = done.get(m[1]);
         if (was && JSON.stringify(was.xp) !== JSON.stringify(xp)) throw new Error(`quests: ${m[1]} is completed in two ways that give different XP`);
-        done.set(m[1], { qpName: m[2], xp });
+        done.set(m[1], { qpName: m[2] || null, xp });
       }
     }
   }
@@ -126,6 +129,9 @@ const MORE_XP = {
   desertrescue: { file: 'quests/quest_desertrescue/scripts/irena.rs2', has: ['stat_advance(fletching, 46500);', 'stat_advance(agility, 46500);', 'stat_advance(smithing, 46500);', 'stat_advance(thieving, 46500);', 'Okay, now choose your second skill.'],
     xp: {}, note: '4,650 XP twice, in Agility, Fletching, Smithing or Thieving (you choose)' },
   legends: { file: 'quests/quest_legends/scripts/radimus_erkle.rs2', has: ['stat_advance($skill, 76500);'], xp: {}, note: '7,650 XP four times, in skills you choose' },
+  // (v3.7) Daero's training, just before it's complete: one way or the other
+  mm: { file: 'quests/quest_mm/scripts/mm_daero.rs2', has: ['stat_advance(attack, 200000);\n    stat_advance(defence, 200000);\n    stat_advance(strength, 350000);\n    stat_advance(hitpoints, 350000);', 'stat_advance(attack, 350000);\n    stat_advance(defence, 350000);\n    stat_advance(strength, 200000);\n    stat_advance(hitpoints, 200000);'],
+    xp: { attack: 20000, defence: 20000, strength: 35000, hitpoints: 35000 }, note: 'Daero\'s training, when you next talk to him after the quest (as late as you like): or 35,000 in Attack and Defence and 20,000 in Strength and Hitpoints, as you choose' },
 };
 const SKILL_LOOSE = new Map([...SKILL_NAMES.map(s => [s, s]), ['ranging', 'ranged'], ['range', 'ranged']]);
 
@@ -136,8 +142,10 @@ export async function buildQuests(content, lhq) {
   const byName = new Map([...guides.values()].map(g => [squash(g.name), g]));
   // (an item's name, for those the app has no icon of: LostHQ's item database)
   const itemDb = new Map(JSON.parse(await readFile(join(lhq, 'js/itemdb/item_data.json'), 'utf8')).map(i => [i.debugname, i.name]));
+  // (a quest LostHQ has no guide for yet: what GUIDES says its guide would)
+  const own = (key, name, members) => (GUIDES[key] ? { key: null, name, mini: false, members: !!members, ...GUIDES[key], recommended: [], own: true } : null);
   const rows = [
-    ...server.map(q => ({ ...q, key: q.comp, g: LHQ_KEY[q.name] ? guides.get(LHQ_KEY[q.name]) : byName.get(squash(q.name)) })),
+    ...server.map(q => ({ ...q, key: q.comp, g: (LHQ_KEY[q.name] ? guides.get(LHQ_KEY[q.name]) : byName.get(squash(q.name))) || own(q.comp, q.name, q.members) })),
     ...MINIQUESTS.map(m => ({ key: m.key, name: m.name, members: 1, mini: 1, qp: 0, xp: {}, g: guides.get(m.lhq) })),
   ];
   const keys = new Set(rows.map(r => r.key));
@@ -172,8 +180,11 @@ export async function buildQuests(content, lhq) {
       lhq: g.key, difficulty: g.difficulty, length: g.length, start: g.start,
       skills, needQp: g.qp || 0, quests: st.quests || [], needs,
       // [item, words for it (else its name), more, its name]; a stack's icon (coins_100) is the item's
-      items: g.items.map(i => { const item = /^coins_\d+$/.test(i.item) ? 'coins' : i.item; return [item, i.text, i.more, itemDb.get(i.item) || null]; }),
+      items: g.own ? g.items : g.items.map(i => { const item = /^coins_\d+$/.test(i.item) ? 'coins' : i.item; return [item, i.text, i.more, itemDb.get(i.item) || null]; }),
+      ...(g.own ? { guide: g.guide } : {}),
       xp, ...(xpNote ? { xpNote } : {}), ...(st.unlocks ? { unlocks: st.unlocks } : {}), steps: st.steps,
+      // (v3.7: the revision it came in, when it's new)
+      ...(st.added ? { added: st.added } : {}),
     });
   }
   // a quest's quests can't need it back
@@ -181,6 +192,8 @@ export async function buildQuests(content, lhq) {
   const all = k => { const seen = new Set(), go = x => { for (const y of need.get(x) || []) if (!seen.has(y)) { seen.add(y); go(y); } }; go(k); return seen; };
   for (const q of out) if (all(q.key).has(q.key)) throw new Error(`quests: ${q.name} needs itself`);
   for (const k of Object.keys(STEPS)) if (!keys.has(k)) notes.push(`quest-steps.mjs has ${k}, which isn't a quest`);
+  // (a guide written here while LostHQ has its own: say so, to drop ours)
+  for (const k of Object.keys(GUIDES)) { const q = out.find(x => x.key === k); if (!q) notes.push(`GUIDES has ${k}, which isn't a quest`); else if (q.lhq) notes.push(`LostHQ has a guide for ${q.name} now: drop it from GUIDES`); }
   if (notes.length) throw new Error(notes.join('\n'));
   return out;
 }
@@ -192,9 +205,10 @@ if (process.argv[1]?.endsWith('build-quests.mjs')) {
   const qp = quests.reduce((t, q) => t + q.qp, 0);
   const head = `// Generated by build-quests.mjs. Do not edit by hand; change the script (or quest-steps.mjs) and re-run it.
 // The quests, which are members', their quest points and XP are Lost City's server's (LostCityRS/Content,
-// rev 274, MIT): its quest list and count_questpoints. What a quest takes and where it starts are from
+// rev 289, MIT): its quest list and count_questpoints. What a quest takes and where it starts are from
 // LostHQ's quest guides (GPL-3.0; the guides themselves are RuneHQ's, 2004), and so are the full guides
-// linked. The steps are written for Planner+. RuneScape is (c) Jagex Ltd.
+// linked (or, for a quest LostHQ has no guide for yet, the OSRS Wiki's). The steps are written for Planner+.
+// RuneScape is (c) Jagex Ltd.
 `;
   await writeFile(new URL('./questdata.js', import.meta.url), `${head}export const QUEST_POINTS = ${qp};\nexport const QUESTS = ${JSON.stringify(quests)};\n`);
   console.log(`questdata.js: ${quests.filter(q => !q.mini).length} quests (${qp} quest points), ${quests.filter(q => q.mini).length} miniquests`);

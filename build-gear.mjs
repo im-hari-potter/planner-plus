@@ -170,16 +170,16 @@ export async function gearItems(E) {
     const dd = await spec('pvm_dragon_dagger');
     need(dd, /~pvm_dragon_dagger_spec_hit;\s*p_delay\(0\);\s*~pvm_dragon_dagger_spec_hit;/, "the dragon dagger's two hits");
     SPECIAL_HITS.pvm_dragon_dagger_sa = { hits: 2, max: pct(dd, /def_int \$maxhit = scale\((\d+), (\d+), %com_maxhit\);/, "the dragon dagger's max hit"),
-      acc: pct(dd, /def_int \$attackroll = scale\((\d+), (\d+), ~player_attack_roll_specific\(%damagetype\)\);/, "the dragon dagger's accuracy"), vs: need(dd, /~npc_defence_roll_specific\(\^(\w+)_style\)/, "the dragon dagger's roll")[1] };
+      acc: pct(dd, /def_int \$attackroll = scale\((\d+), (\d+), ~(?:player_attack_roll_specific|pvm_attack_roll)\(%damagetype\)\);/, "the dragon dagger's accuracy"), vs: need(dd, /~npc_defence_roll_specific\(\^(\w+)_style\)/, "the dragon dagger's roll")[1] };
     const ls = await spec('pvm_dragon_longsword');
-    need(ls, /def_int \$attack_roll = ~player_attack_roll_specific\(%damagetype\);/, "the dragon longsword's accuracy");
+    need(ls, /def_int \$attack_roll = ~(?:player_attack_roll_specific|pvm_attack_roll)\(%damagetype\);/, "the dragon longsword's accuracy");
     SPECIAL_HITS.pvm_dragon_longsword_sa = { hits: 1, max: pct(ls, /def_int \$maxhit = scale\((\d+), (\d+), %com_maxhit\);/, "the dragon longsword's max hit"), acc: [1, 1], vs: need(ls, /~npc_defence_roll_specific\(\^(\w+)_style\)/, "the dragon longsword's roll")[1] };
     const mace = await spec('pvm_dragon_mace');
     SPECIAL_HITS.pvm_dragon_mace_sa = { hits: 1, max: pct(mace, /def_int \$maxhit = scale\((\d+), (\d+), %com_maxhit\);/, "the dragon mace's max hit"),
-      acc: pct(mace, /def_int \$attack_roll = scale\((\d+), (\d+), ~player_attack_roll_specific\(%damagetype\)\);/, "the dragon mace's accuracy"), vs: need(mace, /~npc_defence_roll_specific\(\^(\w+)_style\)/, "the dragon mace's roll")[1] };
+      acc: pct(mace, /def_int \$attack_roll = scale\((\d+), (\d+), ~(?:player_attack_roll_specific|pvm_attack_roll)\(%damagetype\)\);/, "the dragon mace's accuracy"), vs: need(mace, /~npc_defence_roll_specific\(\^(\w+)_style\)/, "the dragon mace's roll")[1] };
     const hal = await spec('pvm_dragon_halberd');
     need(hal, /~pvm_dragon_halberd_spec_hit\(100\);\s*if\(nc_size\(npc_type\) > 1\) \{\s*~pvm_dragon_halberd_spec_hit\(100\);/, "the dragon halberd's second hit on a big monster");
-    need(hal, /def_int \$attackroll = scale\(\$scale, 100, ~player_attack_roll_specific\(%damagetype\)\);/, "the dragon halberd's accuracy");
+    need(hal, /def_int \$attackroll = scale\(\$scale, 100, ~(?:player_attack_roll_specific|pvm_attack_roll)\(%damagetype\)\);/, "the dragon halberd's accuracy");
     SPECIAL_HITS.pvm_dragon_halberd_sa = { hits: 1, bigHits: 2, max: pct(hal, /def_int \$maxhit = scale\((\d+), (\d+), %com_maxhit\);/, "the dragon halberd's max hit"), acc: [1, 1], vs: need(hal, /~npc_defence_roll_specific\(\^(\w+)_style\)/, "the dragon halberd's roll")[1] };
     const claws = await spec('pvm_rune_claws');
     need(claws, /if \(~player_npc_hit_roll\(%damagetype\) = true\)/, "the rune claws' roll");
@@ -187,7 +187,7 @@ export async function gearItems(E) {
     const msb = await spec('pvm_magic_shortbow');
     need(msb, /~pvm_magic_shortbow_spec_hit\(\$ammo, \$duration\);\s*~pvm_magic_shortbow_spec_hit\(\$ammo, \$duration2\);/, "the magic shortbow's two arrows");
     const plus = (src, what) => Number(need(src, /def_int \$combat_stat = ~combat_stat\(add\(stat\(ranged\), (\d+)\), oc_param\(\$ammo, rangebonus\)\);/, what)[1]);
-    SPECIAL_HITS.pvm_magic_shortbow_sa = { hits: 2, ranged: plus(msb, "the magic shortbow's max hit"), acc: pct(msb, /def_int \$attackroll = scale\((\d+), (\d+), ~player_attack_roll_specific\(%damagetype\)\);/, "the magic shortbow's accuracy"), vs: need(msb, /~npc_defence_roll_specific\(\^(\w+)_style\)/, "the magic shortbow's roll")[1] };
+    SPECIAL_HITS.pvm_magic_shortbow_sa = { hits: 2, ranged: plus(msb, "the magic shortbow's max hit"), acc: pct(msb, /def_int \$attackroll = scale\((\d+), (\d+), ~(?:player_attack_roll_specific|pvm_attack_roll)\(%damagetype\)\);/, "the magic shortbow's accuracy"), vs: need(msb, /~npc_defence_roll_specific\(\^(\w+)_style\)/, "the magic shortbow's roll")[1] };
     const mlb = await spec('pvm_magic_longbow');
     if (/hit_roll|attack_roll|attackroll|defence_roll|defenceroll/.test(mlb)) throw new Error('gear: the magic longbow special rolls to hit now');
     SPECIAL_HITS.pvm_magic_longbow_sa = { hits: 1, ranged: plus(mlb, "the magic longbow's max hit"), sure: true, vs: null };
@@ -298,7 +298,14 @@ export async function gearItems(E) {
   // ── Combat spells (magic_combat_spells.dbrow): those that hit, with a level ──
   const spellRows = [...(await readConfig(scripts('skill_combat/configs/magic/magic_combat_spells.dbrow'))).values()];
   const magicRs = scriptBlocks(await text('skill_combat/scripts/pvp/pvp_magic.rs2')).get('proc,magic_spell_maxhit') || '';
-  const gaunt = need(magicRs, /inv_total\(worn, (\w+)\) > 0 & \$spell >= \^(\w+) & \$spell <= \^(\w+)\) \{\s*\$maxhit = add\(\$maxhit, (\d+)\)/, 'what chaos gauntlets do');
+  // (rev 289: in pvm_combat_damage.rs2's pvm_magic_damage and pvp_combat_damage.rs2's own, the same both)
+  const GAUNT = /inv_total\(worn, (\w+)\) > 0 & \$spell >= \^(\w+) & \$spell <= \^(\w+)\) \{\s*\$maxhit = add\(\$maxhit, (\d+)\)/;
+  let gaunt = magicRs.match(GAUNT);
+  if (!gaunt) {
+    const pvm = await text('skill_combat/scripts/player/pvm_combat_damage.rs2').catch(() => ''), pvp = await text('skill_combat/scripts/pvp/pvp_combat_damage.rs2').catch(() => '');
+    const a = pvm.match(GAUNT), b = pvp.match(GAUNT);
+    gaunt = need(a && b && a.slice(1).join() === b.slice(1).join() ? a[0] : '', GAUNT, 'what chaos gauntlets do');
+  }
   const spellConst = new Map((await text('skill_combat/configs/magic/spells.constant')).split(/\r?\n/).map(l => l.match(/^\^(\w+)\s*=\s*(\d+)/)).filter(Boolean).map(m => [m[1], Number(m[2])]));
   const COMBAT_SPELLS = [];
   const godOf = { saradomin_strike: 'saradomin', claws_of_guthix: 'guthix', flames_of_zamorak: 'zamorak' };
@@ -344,17 +351,29 @@ export async function gearItems(E) {
   need(stat, /def_int \$melee_strength = ~combat_stat\(\$effective_strength, \$strengthbonus\);/, 'melee strength');
   need(stat, /case \^stab_style, \^slash_style, \^crush_style : %com_maxhit = ~combat_maxhit\(\$melee_strength\);/, 'the melee max hit');
   for (const s of ['attack', 'strength', 'defence']) need(stat, new RegExp(`\\$effective_${s} = add\\(add\\(\\$effective_${s}, 8\\), \\$${s}_stylebonus\\);`), `effective ${s}'s 8 and style bonus`);
-  const pvpRanged = await text('skill_combat/scripts/pvp/pvp_ranged.rs2'), pvpMelee = await text('skill_combat/scripts/pvp/pvp_melee.rs2');
+  let pvpRanged = await text('skill_combat/scripts/pvp/pvp_ranged.rs2'), pvpMelee = await text('skill_combat/scripts/pvp/pvp_melee.rs2');
+  // (rev 289: a PvP hit's damage is pvp_combat_damage.rs2's, a proc for each style)
+  const pvpDamage = scriptBlocks(await text('skill_combat/scripts/pvp/pvp_combat_damage.rs2').catch(() => ''));
+  if (pvpDamage.size) {
+    pvpRanged = pvpDamage.get('proc,pvp_ranged_damage') || '';
+    pvpMelee = pvpDamage.get('proc,pvp_melee_damage') || '';
+  }
   const cut = pct(pvpRanged, /if \(~\.check_protect_prayer\(\^ranged_style\) = true\) \{\s*\$maxhit = scale\((\d+), (\d+), \$maxhit\);/, 'Protect from Missiles in PvP');
   const cutMelee = pct(pvpMelee, /if \(~\.check_protect_prayer\(\^melee_style\) = true\) \{\s*\$maxhit = scale\((\d+), (\d+), \$maxhit\);/, 'Protect from Melee in PvP');
   if (cut.join() !== cutMelee.join()) throw new Error('gear: the protect prayers cut melee and Ranged differently in PvP now');
   RULES.protectPvp = cut;
-  need(pvpRanged, /\$damage = min\(randominc\(\$maxhit\), \.stat\(hitpoints\)\);/, 'a PvP hit no more than they have left');
+  need(pvpRanged, /(?:\$damage = |return\()min\(randominc\(\$maxhit\), \.stat\(hitpoints\)\)\)?;/, 'a PvP hit no more than they have left');
   const pvpCombat = await text('skill_combat/scripts/pvp/pvp_combat.rs2');
-  need(pvpCombat, /\[proc,pvp_hit_roll\][^]*?def_int \$attack_roll = ~player_attack_roll_specific\(\$damagetype\);\s*def_int \$defence_roll = ~\.player_defence_roll_specific\(\$damagetype\);[^]*?if \(randominc\(\$attack_roll\) > randominc\(\$defence_roll\)\)/, 'the PvP hit roll');
+  need(pvpCombat, /\[proc,pvp_hit_roll\][^]*?def_int \$attack_roll = ~(?:player_attack_roll_specific|pvp_attack_roll)\(\$damagetype\);\s*def_int \$defence_roll = ~\.(?:player_defence_roll_specific|pvp_defence_roll)\(\$damagetype\);[^]*?if \(randominc\(\$attack_roll\) > randominc\(\$defence_roll\)\)/, 'the PvP hit roll');
+  // (rev 289: pvp_hit_roll.rs2's pvp_attack_roll and .pvp_defence_roll, the plain rolls passed on)
+  const pvpRolls = await text('skill_combat/scripts/pvp/pvp_hit_roll.rs2').catch(() => '');
+  if (/~pvp_attack_roll\(/.test(pvpCombat)) {
+    need(pvpRolls, /\[proc,pvp_attack_roll\]\(int \$damagetype\)\(int\)\s*def_int \$attack_roll = ~player_attack_roll_specific\(\$damagetype\);\s*return\(\$attack_roll\);/, 'the PvP attack roll');
+    need(pvpRolls, /\[proc,\.pvp_defence_roll\]\(int \$damagetype\)\(int\)\s*def_int \$defence_roll = ~\.player_defence_roll_specific\(\$damagetype\);\s*return \(\$defence_roll\);/, 'the PvP defence roll');
+  }
   const xpm = need(pvpCombat, /\[proc,pvp_xp_multiplier\]\(int \$combat_level\)\(int\)\s*return\(min\((\d+), add\((\d+), divide\(multiply\(divide\(\$combat_level, (\d+)\), (\d+)\), (\d+)\)\)\)\);/, 'the PvP XP multiplier');
   RULES.pvpXp = { cap: Number(xpm[1]), base: Number(xpm[2]), per: Number(xpm[3]), mult: Number(xpm[4]), div: Number(xpm[5]) };
-  const pvpMagic = await text('skill_combat/scripts/pvp/pvp_magic.rs2');
+  const pvpMagic = pvpDamage.size ? pvpDamage.get('proc,pvp_magic_damage') || '' : await text('skill_combat/scripts/pvp/pvp_magic.rs2');
   const cutMagic = pvpMagic.match(/if \(~\.check_protect_prayer\(\^magic_style\) = true\) \{\s*\$maxhit = scale\((\d+), (\d+), \$maxhit\);/);
   if (!cutMagic || `${cutMagic[1]},${cutMagic[2]}` !== cut.join()) throw new Error('gear: Protect from Magic in PvP reads differently now');
   // (against a monster's hits, a protect prayer leaves none: npc_combat_melee/ranged's damage 0, a spell's failing)
@@ -362,10 +381,27 @@ export async function gearItems(E) {
   need(npcMelee, /if \(\$check_protect_prayer = true & ~check_protect_prayer\(\^melee_style\) = true\) \{\s*\$damage = 0;/, 'Protect from Melee against a monster');
   const npcRanged = scriptBlocks(await text('skill_combat/scripts/npc/npc_combat_ranged.rs2')).get('proc,playerhit_n_ranged') || '';
   need(npcRanged, /if \(\$check_protect_prayer = true & ~check_protect_prayer\(\^ranged_style\) = true\) \{\s*\$damage = 0;/, 'Protect from Missiles against a monster');
-  // (silverlight on a demon: its max hit × 160 / 100; player_melee.rs2)
+  // (silverlight on a demon: its max hit × 160 / 100; player_melee.rs2, from rev 289 pvm_combat_damage.rs2's
+  // pvm_melee_damage, with the monster's cap and the roll)
   const melee = await text('skill_combat/scripts/player/player_melee.rs2');
-  RULES.demonbane = pct(melee, /if \(npc_param\(demonbane_vulnerable\) = true & inv_total\(worn, silverlight\) > 0\) \{\s*\$maxhit = scale\((\d+), (\d+), %com_maxhit\);/, "silverlight on a demon");
-  need(melee, /\$damage = randominc\(~npc_max_dealt\(\$maxhit, 0\)\);/, 'a melee hit');
+  const meleeDamage = scriptBlocks(await text('skill_combat/scripts/player/pvm_combat_damage.rs2').catch(() => '')).get('proc,pvm_melee_damage') || '';
+  if (!meleeDamage) {
+    RULES.demonbane = pct(melee, /if \(npc_param\(demonbane_vulnerable\) = true & inv_total\(worn, silverlight\) > 0\) \{\s*\$maxhit = scale\((\d+), (\d+), %com_maxhit\);/, "silverlight on a demon");
+    need(melee, /\$damage = randominc\(~npc_max_dealt\(\$maxhit, 0\)\);/, 'a melee hit');
+  } else {
+    RULES.demonbane = pct(meleeDamage, /if \(npc_param\(demonbane_vulnerable\) = true & inv_total\(worn, silverlight\) > 0\) \{\s*\$maxhit = scale\((\d+), (\d+), \$maxhit\);/, "silverlight on a demon");
+    need(melee, /\$damage = ~pvm_melee_damage\(%com_maxhit\);/, 'a melee hit');
+    need(meleeDamage, /\$maxhit = min\(\$maxhit, npc_param\(max_dealt\)\);\s*return \(randominc\(\$maxhit\)\);/, "a melee hit's cap and roll");
+    // (rev 289) The Salve amulet against the undead, melee only: a scale on your attack roll (pvm_hit_roll.rs2's
+    // pvm_attack_roll) and on your max hit, after silverlight's. The engine's scale(a, b, c) is a × c / b: rev 289's
+    // scripts have scale($x, 7, 6), so 6/7 of each (a sixth more would be scale($x, 6, 7)), whichever way it goes.
+    const salveMax = need(meleeDamage, /if \(npc_param\(undead\) = \^true & inv_total\(worn, (\w+)\) > 0\) \{\s*\$maxhit = scale\(\$maxhit, (\d+), (\d+)\);/, "the Salve amulet's max hit");
+    const hitRoll = scriptBlocks(await text('skill_combat/scripts/player/pvm_hit_roll.rs2')).get('proc,pvm_attack_roll') || '';
+    const salveAcc = need(hitRoll, /if \(~damagetype_melee\(\$damagetype\) = true & npc_param\(undead\) = \^true & inv_total\(worn, (\w+)\) > 0\) \{\s*\$attack_roll = scale\(\$attack_roll, (\d+), (\d+)\);/, "the Salve amulet's accuracy");
+    if (salveMax[1] !== salveAcc[1] || !EQUIPMENT[salveAcc[1]]) throw new Error("gear: the Salve amulet's accuracy and max hit are two items now, or one that isn't worn");
+    if (meleeDamage.indexOf('silverlight') > meleeDamage.indexOf(salveMax[1])) throw new Error("gear: the Salve amulet's scale now comes before silverlight's");
+    RULES.undeadbane = { item: salveAcc[1], acc: [Number(salveAcc[3]), Number(salveAcc[2])], max: [Number(salveMax[3]), Number(salveMax[2])] };
+  }
   RULES.slots = Object.values(SLOTS);
   RULES.styleBonus = STYLE_BONUS;
   return { EQUIPMENT, WEAPON_STYLES, PRAYERS, POTIONS, COMBAT_SPELLS, RULES, notes };
@@ -398,6 +434,9 @@ export async function npcAttacks(E) {
     }
   }
   const keyOf = v => (typeof v === 'number' ? spellConst.get(v) : typeof v === 'string' ? v.replace(/^\^/, '') : null);
+  // (rev 289: a monster's roll against you is pvm_hit_roll.rs2's pvm_defence_roll, the plain roll passed on)
+  const pvmRolls = await text('skill_combat/scripts/player/pvm_hit_roll.rs2').catch(() => '');
+  if (pvmRolls) need(pvmRolls, /\[proc,pvm_defence_roll\]\(int \$damagetype\)\(int\)\s*def_int \$defence_roll = ~player_defence_roll_specific\(\$damagetype\);\s*return \(\$defence_roll\);/, 'your defence roll against a monster');
   // Dragonfire (dragon.rs2) and the King Black Dragon's breaths, as their scripts have them
   const dragon = scriptBlocks(await text('npc/scripts/dragon.rs2'));
   const fire = dragon.get('proc,dragon_fire') || '';
@@ -409,7 +448,7 @@ export async function npcAttacks(E) {
     protect: Number(need(fire, /\} else if \(%prayer12 = \^true\) \{[^}]*?\$maxhit = (\d+);/, 'Protect from Magic against dragonfire')[1]),
     antifire: Number(need(fire, /if \(map_clock < %dragonresist\) \{[^}]*?\$maxhit = sub\(\$maxhit, (\d+)\);/, 'an antifire potion')[1]),
   };
-  need(fire, /def_int \$attack_roll = ~npc_magic_attack_roll;\s*def_int \$defence_roll = ~player_defence_roll_specific\(npc_param\(damagetype\)\);/, "dragonfire's two rolls");
+  need(fire, /def_int \$attack_roll = ~npc_magic_attack_roll;\s*def_int \$defence_roll = ~(?:player_defence_roll_specific|pvm_defence_roll)\(npc_param\(damagetype\)\);/, "dragonfire's two rolls");
   need(fire, /def_int \$damage = randominc\(max\(\$maxhit, 0\)\);/, "dragonfire's damage");
   need(dragon.get('label,dragon_ai_opplayer2') || '', /if \(random\(4\) = 0\) \{\s*~dragon_fire;\s*\} else \{\s*~dragon_melee;/, 'how often a dragon breathes fire');
   const kbdText = await text('areas/area_wilderness/scripts/king_black_dragon.rs2');
@@ -425,7 +464,7 @@ export async function npcAttacks(E) {
     };
   };
   for (const p of ['kbd_dragonfire_close', 'kbd_dragonfire_far', 'kbd_toxic_breath', 'kbd_icy_breath', 'kbd_shocking_breath']) {
-    need(kbd.get(`proc,${p}`) || '', /def_int \$attack_roll = ~npc_magic_attack_roll;\s*def_int \$defence_roll = ~player_defence_roll_specific\(\^magic_style\);\s*if \(randominc\(\$attack_roll\) > randominc\(\$defence_roll\)\) \{\s*\$damage = randominc\(~kbd_(fiery|special)_breath_maxhit\);/, `the KBD's ${p}`);
+    need(kbd.get(`proc,${p}`) || '', /def_int \$attack_roll = ~npc_magic_attack_roll;\s*def_int \$defence_roll = ~(?:player_defence_roll_specific|pvm_defence_roll)\(\^magic_style\);\s*if \(randominc\(\$attack_roll\) > randominc\(\$defence_roll\)\) \{\s*\$damage = randominc\(~kbd_(fiery|special)_breath_maxhit\);/, `the KBD's ${p}`);
   }
   need(kbd.get('proc,kbd_special_breath') || '', /def_int \$random_attack = random\(3\);/, "the KBD's three breaths");
   const fiery = breath('kbd_fiery_breath_maxhit', 'fiery'), special = breath('kbd_special_breath_maxhit', 'special');
@@ -439,8 +478,14 @@ export async function npcAttacks(E) {
   }
   const fp = kqBlocks.get('proc,kalphite_flyingqueen_ranged_attack') || '', fm = kqBlocks.get('proc,kalphite_flyingqueen_mage_attack') || '';
   const dag = scriptBlocks(await text('quests/quest_horror/scripts/horror_dagannoth.rs2')).get('proc,dagannoth_rangeattack') || '';
-  need(dag, /def_int \$damage = randominc\(\$maxhit\);[^]*?if \(~check_protect_prayer\(\^ranged_style\) = true\) \{\s*\$damage = 0;/, "a dagannoth's spines");
-  if (/randominc\(\$attack_roll\) > randominc\(\$defence_roll\)/.test(dag)) throw new Error("npc attacks: a dagannoth's spines roll to hit now");
+  // (rev 289, Lost City's fix of 17 December 2026: the spines roll to hit, its Ranged against your Ranged defence, one roll
+  // for both of a double's hits; up to rev 274 no roll at all)
+  const dagRolls = /def_int \$attack_roll = ~npc_ranged_attack_roll;\s*def_int \$defence_roll = ~(?:player_defence_roll_specific|pvm_defence_roll)\(\^ranged_style\);[^]*?if \(randominc\(\$attack_roll\) > randominc\(\$defence_roll\)\) \{\s*\$damage = randominc\(\$maxhit\);/.test(dag);
+  if (dagRolls) need(dag, /if \(~check_protect_prayer\(\^ranged_style\) = true\) \{\s*\$damage = 0;/, "a dagannoth's spines");
+  else {
+    need(dag, /def_int \$damage = randominc\(\$maxhit\);[^]*?if \(~check_protect_prayer\(\^ranged_style\) = true\) \{\s*\$damage = 0;/, "a dagannoth's spines");
+    if (/randominc\(\$attack_roll\) > randominc\(\$defence_roll\)/.test(dag)) throw new Error("npc attacks: a dagannoth's spines roll to hit now");
+  }
   const snail = scriptBlocks(await text('areas/area_mortmyre/scripts/snail.rs2')).get('ai_applayer2,_snail') || '';
   need(snail, /def_int \$maxhit = \d+;[^]*?~playerhit_n_ranged\(true, ~snelm_reduction\(randominc\(\$maxhit\)\)/, "a snail's spit");
   const troll = scriptBlocks(await text('areas/area_burthorpe/scripts/death_troll_thrower.rs2')).get('ai_applayer2,_troll_thrower') || '';
@@ -473,11 +518,11 @@ export async function npcAttacks(E) {
     '~kalphite_flyingqueen_mage_attack': (v, s) => rec(s, { kind: 'magic', max: Number(fm.match(/def_int \$maxhit = (\d+);/)?.[1] ?? bolt), sure: 1 }),
     '~necro_summon_zombie': (v, s) => rec(s, { kind: 'none' }),
     // (the few attacks of their own: a shade's and a vampire leech's are the usual melee rolls; a snail's spit, a
-    // thrower troll's rock and a dagannoth's spines hit without a roll, for what the script's $maxhit is)
+    // thrower troll's rock (and up to rev 274 a dagannoth's spines) hit without a roll, for what the script's $maxhit is)
     '~shade_meleeattack': (v, s) => rec(s, { kind: 'melee' }),
     '~leech_meleeattack': (v, s) => rec(s, { kind: 'melee' }),
     '~playerhit_n_ranged': (v, s) => rec(s, { kind: 'ranged', max: s.vars.get('$maxhit'), sure: 1 }),
-    '~dagannoth_rangeattack': ([max, twice], s) => rec(s, { kind: 'ranged', max, sure: 1, ...(twice ? { hits: 2 } : {}) }),
+    '~dagannoth_rangeattack': ([max, twice], s) => rec(s, { kind: 'ranged', max, ...(dagRolls ? {} : { sure: 1 }), ...(twice ? { hits: 2 } : {}) }),
     stat: yes, stat_base: yes, npc_range: yes, busy: no, lineofwalk: yes,
   };
   // (a proc's parameters, from its header: (int $maxhit, int $attackspeed))

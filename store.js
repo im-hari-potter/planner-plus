@@ -176,7 +176,7 @@ export function importBackup(text) {
   if (!parsed || parsed.app !== 'lc-hiscores-plus' || typeof parsed.data !== 'object') {
     throw new Error('That does not look like a Planner+ backup (or one from Skills+ or Hiscores+).');
   }
-  let snaps = 0, playersAdded = 0, goals = 0, banks = 0, gear = 0, quests = 0, clues = 0;
+  let snaps = 0, playersAdded = 0, goals = 0, banks = 0, gear = 0, quests = 0, clues = 0, kingdoms = 0;
   for (const [key, value] of Object.entries(parsed.data)) {
     if (key.startsWith('snap.') && Array.isArray(value)) {
       const current = store.get(key, []);
@@ -227,7 +227,10 @@ export function importBackup(text) {
     } else if (key.startsWith('clues.') && value && typeof value === 'object' && value.done && typeof value.done === 'object') {
       // (v3.6) An account's clues: one counted here already stays as it is
       if (!store.get(key, null)) { store.set(key, value); clues++; }
+    } else if (key.startsWith('kingdom.') && value && typeof value === 'object' && value.workers && typeof value.workers === 'object') {
+      // (v3.7) An account's kingdom: one kept here already stays as it is
+      if (!store.get(key, null)) { store.set(key, value); kingdoms++; }
     }
   }
-  return { snaps, playersAdded, goals, banks, gear, quests, clues };
+  return { snaps, playersAdded, goals, banks, gear, quests, clues, kingdoms };
 }

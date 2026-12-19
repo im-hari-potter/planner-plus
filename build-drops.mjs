@@ -150,7 +150,11 @@ export function evaluate(body, env, ctx, { args = {} } = {}) {
 
 const TRUE = 1, FALSE = 0;
 const SIDE_EFFECTS = new Set(['gosub', 'npc_del', 'npc_anim', 'npc_delay', 'npc_walk', 'npc_setmode', 'npc_arrivedelay', 'if_close', 'mes', 'session_log',
-  'sound_synth', '~sound_within_distance', 'npc_say', '~clear_trail_progress', 'anim', 'spotanim_map', '~trail_checkmediumdrop', 'stat_advance', 'npc_queue', 'queue', 'npc_changetype', 'inv_del', 'inv_add', 'npc_facesquare']);
+  'sound_synth', '~sound_within_distance', 'npc_say', '~clear_trail_progress', 'anim', 'spotanim_map', '~trail_checkmediumdrop', 'stat_advance', 'npc_queue', 'queue', 'npc_changetype', 'inv_del', 'inv_add', 'npc_facesquare',
+  'settimer']);     // (rev 289: Ape Atoll's skeletons get up again)
+
+// (push(...a) runs out of stack past about 100,000 states)
+function pushAll(out, list) { for (const x of list) out.push(x); return out; }
 
 function run(body, states, env, ctx, depth) {
   for (const st of body) {
@@ -168,10 +172,21 @@ function stmt(st, states, env, ctx, depth) {
     case 'if': {
       const out = [];
       for (const s of states) {
+        // (rev 289) A condition's outcomes that leave the same state and agree are one: `if (random(1024) = 0)` is two
+        // branches, not 1,024 (the metal dragons' would be 131,072 with their random(128)). In first-seen order.
+        const outcomes = [], seen = new Map();
         for (const { p, v, s: s2 } of value(st.cond, s, env, ctx, depth)) {
+          const t = truthy(v) ? 1 : 0;
+          let bySt = seen.get(s2);
+          if (!bySt) seen.set(s2, bySt = new Map());
+          const o = bySt.get(t);
+          if (o) o.p += p;
+          else { const n = { s2, t, p }; bySt.set(t, n); outcomes.push(n); }
+        }
+        for (const { s2, t, p } of outcomes) {
           const branch = { ...s2, p: s2.p * p };
-          if (truthy(v)) out.push(...stmt(st.then, [branch], env, ctx, depth));
-          else if (st.otherwise) out.push(...stmt(st.otherwise, [branch], env, ctx, depth));
+          if (t) pushAll(out, stmt(st.then, [branch], env, ctx, depth));
+          else if (st.otherwise) pushAll(out, stmt(st.otherwise, [branch], env, ctx, depth));
           else out.push(branch);
         }
       }
@@ -184,7 +199,7 @@ function stmt(st, states, env, ctx, depth) {
           const branch = { ...s2, p: s2.p * p };
           let hit = st.cases.find(c => c.values.some(x => x !== 'default' && value(x, branch, env, ctx, depth)[0].v === v));
           if (!hit) hit = st.cases.find(c => c.values.includes('default'));
-          out.push(...(hit ? run(hit.body, [branch], env, ctx, depth) : [branch]));
+          pushAll(out, hit ? run(hit.body, [branch], env, ctx, depth) : [branch]);
         }
       }
       return out;
@@ -291,6 +306,14 @@ function value(e, s, env, ctx, depth, asStatement = false) {
     case 'arith': {
       const out = [];
       for (const a of value(e.a, s, env, ctx, depth)) for (const b of value(e.b, a.s, env, ctx, depth)) {
+        // (rev 289: a count with a random part written calc(random(12) + 1), the metal dragons' bolts: a range, as
+        // add() makes one)
+        const ra = a.v && typeof a.v === 'object' && a.v.range;
+        if (ra && typeof b.v === 'number' && (e.op === '+' || e.op === '-')) {
+          out.push({ p: a.p * b.p, v: { range: e.op === '+' ? [ra[0] + b.v, ra[1] + b.v] : [ra[0] - b.v, ra[1] - b.v] }, s: b.s });
+          continue;
+        }
+        if ((ra || (b.v && typeof b.v === 'object')) && !(typeof a.v === 'number' && typeof b.v === 'number')) throw new Error(`rs2: arithmetic on a range (${e.op})`);
         const v = e.op === '+' ? a.v + b.v : e.op === '-' ? a.v - b.v : e.op === '*' ? a.v * b.v : Math.trunc(a.v / b.v);
         out.push({ p: a.p * b.p, v, s: b.s });
       }
@@ -471,7 +494,10 @@ export function asTable(states) {
   // the smallest `of` that makes every weight whole
   let of = 1;
   const ps = [...rows.values()];
-  for (const cand of [1, 2, 4, 8, 16, 32, 64, 65, 128, 129, 138, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]) {
+  // (rev 289: decimal ones too, the possessed pickaxe's random(500). A set whole in two bases is whole in their
+  // gcd, which is on the list too, so the smallest found doesn't depend on which were added.)
+  for (const cand of [1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 50, 64, 65, 100, 125, 128, 129, 138, 200, 250, 256, 500, 512, 1000, 1024, 2000, 2048, 4096, 5000, 8192, 10000, 16384, 32768, 65536,
+    131072, 262144, 524288, 1048576]) {     // (rev 289: the metal dragons' 1 in 1,024 over their random(128))
     if (ps.every(p => Math.abs(p * cand - Math.round(p * cand)) < 1e-6)) { of = cand; break; }
     of = null;
   }

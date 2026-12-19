@@ -18,7 +18,7 @@
 // magic: [{ name, setup }] } (layouts saved, a setup's all: what's worn, its style, spell, prayers and potions) }
 
 import { EQUIPMENT, PRAYERS, POTIONS, COMBAT_SPELLS, RULES, BONUSES } from './geardata.js';
-import { ITEMS, MONSTERS } from './gamedata.js';
+import { ITEMS, MONSTERS, MONSTER_ALIASES } from './gamedata.js';
 import { NPC_INFO } from './npcdata.js';
 import * as C from './combat.js';
 import { SKILL_BY_KEY, combatFromProfile, combatLevel } from './skills.js';
@@ -155,7 +155,8 @@ export function createGearUi(P) {
       // (v3.6.2: the quests items wait for that are ticked done on the Quests tab; not kept here)
       quests: questsDone(),
       vs: raw.vs === 'player' ? 'player' : 'npc',
-      npc: MONSTER_BY_ID.has(raw.npc) ? raw.npc : null,
+      // (v3.7: an id the revision changed, the ice giant's, read as its new one)
+      npc: MONSTER_BY_ID.has(raw.npc) ? raw.npc : MONSTER_ALIASES?.[raw.npc] || null,
       pvp: {
         name: typeof raw.pvp?.name === 'string' && !checkName(raw.pvp.name) ? toDisplayName(raw.pvp.name) : '',
         levels: {},
@@ -939,6 +940,16 @@ export function createGearUi(P) {
     return false;
   }
 
+  // (v3.7) From Compare: against this player, their profile (Compare has it) or looked up
+  function fightPlayer(name, profile = null) {
+    if (!P.safe() || checkName(name)) return false;
+    update(g => { if (toSafeName(g.pvp.name) !== toSafeName(name)) g.pvp.levels = {}; g.pvp.name = toDisplayName(name); g.vs = 'player'; });
+    U.pick = null; U.error = null;
+    if (profile?.stats) profiles.set(toSafeName(name), profile);
+    else lookUp(name, true);
+    return true;
+  }
+
   function onSubmit(form) {
     if (form.dataset.form === 'gear-npc') { pickMonster(form.npc.value); return true; }
     if (form.dataset.form === 'gear-save') { U.pick = null; saveLayout(form.layout.value); P.redraw(); return true; }
@@ -954,7 +965,7 @@ export function createGearUi(P) {
   }
 
   return {
-    renderGear, onClick, onChange, onInput, onSubmit, npcHtml,
+    renderGear, onClick, onChange, onInput, onSubmit, npcHtml, fightPlayer,
     rangedFor, meleeAt, spellAt, usedKind,
     get picking() { return !!U.pick; },
   };

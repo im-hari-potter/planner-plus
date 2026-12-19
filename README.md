@@ -1,9 +1,9 @@
 # Planner+
 
-A planner for [Lost City](https://2004.lostcity.rs) (2004scape), made to run as a
+A planner for [Lost City](https://2005.lostcity.rs) (2004scape), made to run as a
 [LostKit](https://github.com/LostHQ/LostKit-Electron) tool: goals with a calculator for every skill,
-monsters and their loot, your bank, market prices, quests and treasure trails, with the hiscores alongside.
-Formerly Skills+ (and before that Hiscores+).
+monsters and their loot, your bank, market prices, quests, treasure trails and your kingdom of Miscellania,
+with the hiscores alongside. Formerly Skills+ (and before that Hiscores+).
 
 **Open it:** <https://im-hari-potter.github.io/planner-plus/>
 
@@ -24,6 +24,7 @@ what those are checked against; where the two differ, the server wins.
 - [Combat, monsters and loot](#combat-monsters-and-loot)
 - [Quests](#quests)
 - [Clues: treasure trails](#clues-treasure-trails)
+- [Kingdom: Miscellania](#kingdom-miscellania)
 - [Useful tips](#useful-tips)
 - [Skill by skill](#skill-by-skill)
 - [Technical notes, development and credits](#technical-notes-development-and-credits)
@@ -42,10 +43,10 @@ what's still to do, what to collect or buy, and what it all comes to in gp.
 | **Prices** | The price each item uses: the market's, high alch, or your own. |
 | **DPS** | What you wear and how it fights, like the game's Worn Equipment screen and a DPS calculator: a melee, a Ranged and a Magic setup at your levels, the bonuses they add up to, and how each does against any monster or another player. Best from my bank picks it from what you have, and your own layouts are saved by name. |
 | **NPCs** | Every monster: its picture, its stats, where it is (with a minimap), the XP of a kill and every drop with its chance, and how your gear does against it. |
-| **More**: **Quests**, **Clues** | A second row of tabs. **Quests**: every quest, ticked off as you do them (their steps too), with what each takes against your levels, short steps and LostHQ's guide. **Clues**: your clues, counted from a screenshot of a casket's rewards too, every clue's answer with a minimap, the rewards against what you've had, and a puzzle box solver. |
+| **More**: **Quests**, **Clues**, **Kingdom** | A second row of tabs. **Quests**: every quest, ticked off as you do them (their steps too), with what each takes against your levels, short steps and a guide. **Clues**: your clues, counted from a screenshot of a casket's rewards too, every clue's answer with a minimap, the rewards against what you've had, and a puzzle box solver. **Kingdom**: what your Miscellania workers bring in, and where to put them for the most at your prices. |
 
 The tabs stay at the top of the window as you scroll, each with its own icon. **More**, the last of them, opens a
-second row under them (Quests and Clues), so the first stays on one line. An item's name,
+second row under them (Quests, Clues and Kingdom), so the first stays on one line. An item's name,
 anywhere, takes you to its price on the Prices tab. Click a column's name to sort a table by it, and
 again for the other way round.
 
@@ -88,7 +89,8 @@ in that skill.*
 ![Compare: up to 5 players side by side, the best in each skill highlighted](readme-15-compare.png)
 
 *Compare: each skill's best highlighted; switch between levels, XP, ranks and Top %, and click a
-name to sort the skills by that player's.*
+name to sort the skills by that player's. **⚔ DPS** under a name takes you to the DPS tab to fight
+them, their levels filled in.*
 
 ## Goals and Plan (Calculator)
 
@@ -264,6 +266,8 @@ like another item gets a drop-down.*
   - Some items look exactly like another (soda ash and ashes, big bones and jogre bones, a sapphire
     ring and a ring of recoil): pick which from the drop-down. Your pick is kept for next time.
   - Amounts of 100K and up are rounded on screen (`150K`): an amount you entered that fits is kept.
+  - 2004's bank and 2005's bigger one (48 more slots for members, 288 in all) are both read: the
+    scroll bar tells which a screenshot is from.
   - Only the ticked lines change your bank. **Hide the items that stayed the same** leaves just
     what changed, to check.
 - **Slayer** has a tab of everything monsters drop, by kind (runes, weapons, armour, gems, herbs,
@@ -325,7 +329,10 @@ fight to the death with no food, and the hitpoints a kill costs you on average. 
 own, read from its scripts: melee, Ranged, spells, and a dragon's fire (a dragonfire shield, Protect
 from Magic and an antifire potion count). A protect prayer stops a monster's melee, Ranged or
 spells. A weapon's special attack is there too (the dragon dagger's two hits, the magic shortbow's):
-its hits, how often they land, and what they do on average.
+its hits, how often they land, and what they do on average. Silverlight hits a demon harder, and the
+**Salve amulet** changes your melee against the undead by the server's own sum. As Lost City's 2005
+files have it, that's 6/7 of your accuracy and max hit, a seventh less, where 2005's game gave a sixth
+more. It looks like a slip in the files; the DPS tab follows them, so it changes when they do.
 
 ### Against a player
 
@@ -333,10 +340,11 @@ its hits, how often they land, and what they do on average.
 
 *Against another player: their levels from the hiscores, in their own gear.*
 
-Look a player up (their levels come from the hiscores; type any in for a what-if) and say what they
-wear: the same as you, or their own setup. In PvP a protect prayer takes 40% off the max hit of the
-style it protects against instead of stopping it. Both sides' specials are there, the server's way
-(its magic shortbow special rolls against its own wearer's Ranged defence).
+Look a player up (their levels come from the hiscores; type any in for a what-if), or click **⚔ DPS**
+under their name on Compare, and say what they wear: the same as you, or their own setup. In PvP a
+protect prayer takes 40% off the max hit of the style it protects against instead of stopping it.
+Both sides' specials are there, the server's way (its magic shortbow special rolls against its own
+wearer's Ranged defence).
 
 ## Combat, monsters and loot
 
@@ -389,7 +397,8 @@ level.*
 The list has each monster's hitpoints and its Attack, Strength, Defence, Ranged and Magic levels
 (faint where it doesn't attack that way); click a column's name to sort by it.
 
-Click a monster for its page: its picture (LostHQ's render of the game's model), its stats and how
+Click a monster for its page: its picture (LostHQ's render of the game's model; the 2005 update's new
+monsters have none until LostHQ draws them), its stats and how
 it fights, where it is (every place, the most first, with the Wilderness's levels), and a minimap of
 the biggest group of them, drawn from the game's own map files the way its minimap is, a yellow dot
 each. Then the XP of a kill in every style, and every drop with its chance a kill (as the drop
@@ -501,11 +510,15 @@ that dry happens to 21% of players**, about 1 in 5. Half of players have one by 
 
 ## Quests
 
-![Quests: tick what you've done; what each one takes against your levels and your quests](readme-21-quests.png)
+![Quests: the 2005 update's new ones, what each takes against your levels and your quests](readme-21-quests.png)
 
 **More**, then **Quests**: every quest on the server's quest list, free and members, with its quest
-points (135 in all), and the two miniquests (Alfred Grimhand's Barcrawl and the Mage Arena).
+points (145 in all), and the two miniquests (Alfred Grimhand's Barcrawl and the Mage Arena).
 
+- **New**: the five quests the 2005 update brought (Throne of Miscellania, Monkey Madness, The
+  Haunted Mine, Troll Romance and In Search of the Myreque), marked New in the list. Their quest
+  points, XP and what they take are the server's; until LostHQ has guides for them, their **Guide**
+  link is the OSRS Wiki's.
 - **Tick what you've done.** The hiscores don't show quests, so it's up to you. The ticks are kept
   with the account, and your quest points add up as you go. The DPS tab follows them too: an item
   that waits for a quest is yours to wear once it's ticked.
@@ -513,11 +526,12 @@ points (135 in all), and the two miniquests (Alfred Grimhand's Barcrawl and the 
   (✓, ✗, or ? for a skill too low to be on the hiscores), the quests it needs against your ticks,
   and quest points. **Can start** shows the ones you can do now.
 - **Click a quest** for where it starts, what it takes, what to bring, what it gives (its quest
-  points and XP, the server's), what it unlocks, a few short steps, and **LostHQ's full guide**.
+  points and XP, the server's), what it unlocks, a few short steps, and **LostHQ's full guide** (the
+  OSRS Wiki's for the new ones).
 - **Tick its steps as you go.** A quest with some of its steps ticked is **In progress**: its row
   says how many, and so does the top. Every step ticked, it offers to tick the quest done.
-- **Free**, **Members**, **Miniquests**, **To do**, **In progress**, **Can start**, **Done** and a
-  search pick out the ones you want.
+- **Free**, **Members**, **Miniquests**, **New**, **To do**, **In progress**, **Can start**, **Done**
+  and a search pick out the ones you want.
 
 ## Clues: treasure trails
 
@@ -592,6 +606,37 @@ can't see (something in front of it) is worked out when it can be; otherwise its
 for you to click in. Pieces it wasn't sure of are marked: if the arrows don't match the game,
 **Change the pieces**.
 
+## Kingdom: Miscellania
+
+![Kingdom: what your 10 workers bring in on each job, the most first, and your own placing](readme-26-kingdom.png)
+
+**More**, then **Kingdom**, for after Throne of Miscellania. Your subjects work for what's in the
+kingdom's coffers, and every few days you collect what they've made. This says what that comes to,
+and where your 10 workers bring in the most at your prices.
+
+- **In the coffers**, **Approval** and **Collect every**: what's in your coffers, your approval (the
+  kingdom's interface shows both) and the days till you collect. It says what the coffers pay your
+  subjects in that time, what's left in them, and the resource points they make. Tick **I raise
+  approval back every day** if you work there daily.
+- **Where your 10 workers bring in the most**: all 10 on each job (maple logs, coal, raw or cooked
+  tuna and swordfish, herbs), priced from the Prices tab, the most first, and what's left after the
+  coffers' pay. **Place mine that way** puts yours there.
+- **Your workers**: place them yourself, 10 at most, with raw or cooked fish as the kingdom's
+  interface has it, and see what each job brings in and what it's all worth.
+- **Day by day**: each day's pay, approval and points.
+
+The sums are the server's own (its Managing Miscellania script, rev 289), whole numbers and all.
+Each day the coffers pay 5 coins and a tenth of what's in them, 50,000 at most, and what they pay
+makes points, times your approval. Approval falls a little each day you're away (never under 25%)
+and comes back as you chop the maples, mine the coal, fish and pick the herbs there; stealing from
+the stalls lowers it. Up to 30 days are made up when you're back. The most is 50,000 a day at 100%:
+a week of it takes 799,950 in the coffers. Herbs come noted and clean, each a roll of the server's
+(ranarr 3 in 46), so their numbers are what you'd get on average.
+
+The OSRS Wiki's calculator has more jobs: flax came to the kingdom later in 2005, and Royal Trouble
+(2006) brought the rest, with 75,000 a day from the coffers. The bird nests, gems and other extras
+aren't given by the server yet (its script has them still to do), so they aren't counted.
+
 ## Useful tips
 
 - **Untick what you won't make** (see above). It's the one thing that changes a plan the most.
@@ -604,6 +649,8 @@ for you to click in. Pieces it wasn't sure of are marked: if the arrows don't ma
 - **Quests**: tick the ones you've done once; **Can start** then shows what you're ready for.
 - **Clues**: + when you open a casket. For the ones you did before, **Fill in what's expected**,
   then tick the rares you remember.
+- **Kingdom**: put in your coffers and approval each time you collect, so the next week's sums
+  start from where you are.
 - **Check the prices** of what a plan uses before trusting its gp.
 - **Hide table** tucks one plan's table away, and **Hide all tables** every open plan's.
 - A number you're typing is left alone until you enter it (Enter, Tab or a click elsewhere), so
@@ -612,8 +659,8 @@ for you to click in. Pieces it wasn't sure of are marked: if the arrows don't ma
 - After an update, press Ctrl+R once if something looks off: a browser can keep the last version's
   files for a few minutes.
 - The numbers are the game's own, so a few may surprise you: achey logs give no Firemaking XP, any
-  axe works at any Woodcutting level, Crumble Undead gives 49 Magic XP, and a point of damage is
-  1.33 Hitpoints XP, not a third of 4.
+  axe works at any Woodcutting level, Miscellania's fish and vegetable stalls give a tenth of the XP
+  Rellekka's do, and a point of damage is 1.33 Hitpoints XP, not a third of 4.
 
 ## Skill by skill
 
@@ -637,7 +684,8 @@ for you to click in. Pieces it wasn't sure of are marked: if the arrows don't ma
   forging and goldsmith gauntlets are choices.
 - **Cooking**: burnt food is counted by the server's own chances, a level at a time (cooking
   gauntlets and Lumbridge's range count). Pies, pizzas and cakes are put together on the way.
-- **Thieving** counts thefts that work, by the server's roll, and loot at its price. **Agility**
+- **Thieving** counts thefts that work, by the server's roll, and loot at its price; Ape Atoll's and
+  the islands' stalls (2005's) are set aside, as they wait for a quest. **Agility**
   counts laps and the Agility Arena's tickets.
 - **Magic**: your bank's runes go to the best teleport and combat spell they allow by themselves; a
   curse or alchemy waits until you pick it. Jewellery and orbs are made on the way; a staff stands
@@ -663,15 +711,23 @@ Plain HTML, CSS and JavaScript, with no build step for the site.
   `bankread-data.js`, `bankicons.png`, `npcpics.webp`, `npcmaps.webp`, and the app's icons
   (`build-icons.mjs`: `slayer.webp`, `tabicons.png`, `gear.webp`, `rares.webp`). Upload them
   together: the data names its pictures with a stamp of each.
-  - Content is [LostCityRS/Content](https://github.com/LostCityRS/Content), branch 274: levels, XP,
-    what everything takes and makes, item values, monsters, their stats and their drops.
+  - Content is [LostCityRS/Content](https://github.com/LostCityRS/Content), branch 289 (the 2005
+    update, to January 2005; branch 274 up to v3.6): levels, XP, what everything takes and makes, item
+    values, monsters, their stats and their drops.
+  - Items LostHQ hasn't got yet (the 2005 update's) take their name, examine, value and wear slot
+    from the server's own configs. Their pictures come from the market's code
+    ([LostCityRS/Markets](https://github.com/LostCityRS/Markets), `public/img/items`, every one of them
+    since its 2005 update), put back to LostHQ's brightness: `node build-data.mjs <Content> <LostHQ>
+    <Markets checkout>`; one it hasn't drawn shows an empty frame. Bank screenshots don't read them yet
+    (type them in).
   - [LostHQ/2004](https://github.com/LostHQ/2004) gives item names and icons, and the rows of its
     calculators (which ways to train there are). Every number in them is checked against the
     server's, and the build stops at any difference it hasn't been told about.
   - Drops: `build-drops.mjs` reads the server's drop scripts (`scripts/drop tables` and each NPC's
     death script) and follows every value a `random()` can take into a table of rows and chances,
     with the shared tables (herbs, gems, the rare drop table) as references. They're checked
-    against LostHQ's NPC database; where the two differ (43 NPCs as of rev 274), the server's are
+    against LostHQ's NPC database; where the two differ (64 NPCs as of rev 289, 22 of them ones LostHQ
+    hasn't got yet), the server's are
     used. What a monster leaves to bury is the server's too.
   - A monster's page (`build-npcmaps.mjs`): its picture is LostHQ's render of the game's model
     (`img/npc_spritesheet.png`, by the NPC's id); where it is comes from the server's map files
@@ -686,7 +742,9 @@ Plain HTML, CSS and JavaScript, with no build step for the site.
     the server's quest list (`questlist.if`: which are free and which members), each quest's quest
     points (what `count_questpoints` adds up) and XP (where it's completed). What a quest takes and
     where it starts are from LostHQ's quest guides; the quests it needs, the short steps and what it
-    unlocks are written for Planner+ (`quest-steps.mjs`).
+    unlocks are written for Planner+ (`quest-steps.mjs`). For the 2005 quests LostHQ has no guide
+    for yet, what they take is written there too, from the server's scripts, and their guide link is
+    the OSRS Wiki's; the build says when LostHQ has one.
   - Clues (`node build-clues.mjs <Content checkout> <LostHQ 2004 checkout>` writes `cluedata.js`,
     `cluemaps.webp`, `cluepics.webp` and `puzzles.png`): every clue the server hands out
     (`trail_<tier>.obj` and `.enum`) and where it leads: the NPC scripts that move it on, the locs
@@ -703,33 +761,43 @@ Plain HTML, CSS and JavaScript, with no build step for the site.
     monster attacks, read from the server's item configs and combat scripts (`equip_get_bonuses`,
     the combat style tables, the player, monster and PvP combat scripts, each monster's attack
     scripts). The build checks that each still reads the way it knows.
+  - Kingdom (`node build-kingdom.mjs <Content checkout>` writes `kingdomdata.js`): the server's
+    Managing Miscellania script and its constants (`managing_miscellania.rs2`): what the coffers pay
+    a day, how approval falls, the points that makes and what each job's workers bring in, herbs'
+    rolls too. The build stops if any of it reads differently.
 - Planner files: `planner.js` (the maths, in tenths of XP), `planner-ui.js` (Goals, Bank and
   Prices), `npc-ui.js` (the NPCs tab and Slayer goals), `loot.js` (drop chances, expected loot,
   luck and dryness, kills from XP), `ranged.js` (a shot's chance to hit, the shots a kill takes and
   the ammo a plan fires), `combat.js` (a fight: the rolls, max hits, a kill's time and the chance
   to win, and the best from a bank), `gear-ui.js` (the DPS tab), `quest-ui.js` (the Quests tab),
   `clue-ui.js` (the Clues tab), `clues.js` (finding a clue, the sextant, a casket's rewards over many),
+  `kingdom.js` (the kingdom's days, pay, approval and points, what workers bring in, and the most),
+  `kingdom-ui.js` (the Kingdom tab),
   `puzzle.js` (the puzzle box's solver), `prices.js` (the market and high alch), `bankread.js`
-  (reading the bank and the inventory from screenshots; `bankfake.mjs` paints pretend ones for the
-  tests), `cluereader.js` (a casket's rewards from a screenshot, and the kinds of clue they fit; a puzzle
+  (reading the bank, 2004's and 2005's, and the inventory from screenshots; `bankfake.mjs` paints
+  pretend ones for the tests), `cluereader.js` (a casket's rewards from a screenshot, and the kinds of clue they fit; a puzzle
   box's puzzle; `cluefake.mjs` paints pretend ones), `sortable.js` (dragging), `tablesort.js` (sorting a table by
   a column's name).
-- The hiscores API allows one request every 2 seconds, so lookups queue up. It only lets its own
+- The hiscores are the 2005 world's (`2005.lostcity.rs`) from v3.7.0; 2004 carries on in maintenance
+  mode. The API allows one request every 2 seconds, so lookups queue up. It only lets its own
   website read it from a browser; LostKit's tool tabs are the exception, and a copy hosted on
   Netlify (see `_redirects`) works in any browser. A GitHub Action refreshes each skill's player
-  count (for Top %) twice a day.
+  count (for Top %) twice a day; while 2005's hiscores hold fewer than half the players of the last
+  count, the last counts stand. Prices come from the market's 2004 pages until its 2005 market opens.
 
 **Credits.** Hiscores from the Lost City hiscores API. Levels, XP, item values, monsters and their
 drops, the maps, spell icons, and the bank layout and font the screenshot reader uses, from Lost
 City's server content and client (MIT). Item names and icons, monsters' pictures, and the rows of
 LostHQ's calculators, what a quest takes and where it starts, the quest guides linked (RuneHQ's, from
-2004) and the map clues' pictures, from [LostHQ](https://2004.losthq.rs) (GPL-3.0). Prices from
+2004) and the map clues' pictures, from [LostHQ](https://2004.losthq.rs) (GPL-3.0). The 2005 quests'
+guides are linked to the [OSRS Wiki](https://oldschool.runescape.wiki), and pictures of the 2005 items
+LostHQ hasn't drawn come from Lost City's market's code ([LostCityRS/Markets](https://github.com/LostCityRS/Markets), MIT). Prices from
 [markets.lostcity.rs](https://markets.lostcity.rs). Skill icons and RuneScape fonts from
 [LostKit](https://github.com/LostHQ/LostKit-Electron) (GPL-3.0). The Slayer icon is the client's own
 (from 2005, when the skill came); the tabs' icons are drawn in the frame of the client's round side
 icons (DPS's a sword, NPCs' the Slayer master's skull from the minimap, Bank's the minimap's bank
-icon drawn again at that size, More's three dots, Clues' a clue scroll; Quests' is the quest list's own
-side icon), and the Bank tab's Gear button's is its Worn Equipment icon.
+icon drawn again at that size, More's three dots, Clues' a clue scroll, Kingdom's a crown; Quests' is
+the quest list's own side icon), and the Bank tab's Gear button's is its Worn Equipment icon.
 RuneScape is © Jagex Ltd.
 
 This is a fan project, not affiliated with Jagex, Lost City or LostHQ. Licensed under GPL-3.0.

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; connect-src 'self' https://2004.lostcity.rs https://markets.lostcity.rs; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+        content="default-src 'self'; connect-src 'self' https://2005.lostcity.rs https://markets.lostcity.rs; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
   <title>Planner+</title>
   <meta name="description" content="Lost City (2004scape) planner: goals with skill calculators, a gear planner with max hits and fights against monsters and players, an NPC database with drop tables and loot planning, your bank and live market prices, a quest tracker, treasure trails (every clue's answer, rewards and a puzzle solver), plus hiscores with percentiles, compare, gains and leaderboards. Built to run as a LostKit tool.">
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <!-- (v3.5.3) the version on the stylesheet, so a reload after an update asks for the new one, and its icons -->
-  <link rel="stylesheet" href="style.css?v=3.6.2">
+  <link rel="stylesheet" href="style.css?v=3.7.0">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -28,11 +28,12 @@
         <button class="tab plan-tab" data-tab="gear" type="button" title="Your damage: what you wear, its bonuses, and how it does against a monster or a player"><span class="ti ti-gear" aria-hidden="true"></span>DPS</button>
         <button class="tab plan-tab" data-tab="npcs" type="button" title="The NPC database: every monster's stats, XP and drops, and plans of kills"><span class="ti ti-npcs" aria-hidden="true"></span>NPCs</button>
         <!-- (v3.6) More: a second row of tabs under these, so this one isn't squeezed -->
-        <button class="tab more-btn" id="more-btn" type="button" aria-expanded="false" aria-controls="more-row" title="More: Quests and Clues"><span class="ti ti-more" aria-hidden="true"></span>More</button>
+        <button class="tab more-btn" id="more-btn" type="button" aria-expanded="false" aria-controls="more-row" title="More: Quests, Clues and Kingdom"><span class="ti ti-more" aria-hidden="true"></span>More</button>
       </nav>
       <nav class="tabs more-row" id="more-row" aria-label="More views" hidden>
         <button class="tab plan-tab" data-tab="quests" type="button" title="Every quest: tick what you've done, see what the rest take, with short steps and LostHQ's guides"><span class="ti ti-quests" aria-hidden="true"></span>Quests</button>
         <button class="tab plan-tab" data-tab="clues" type="button" title="Treasure trails: your clues, every clue's answer, the rewards and the puzzle box"><span class="ti ti-clues" aria-hidden="true"></span>Clues</button>
+        <button class="tab plan-tab" data-tab="kingdom" type="button" title="Your kingdom of Miscellania: what your coffers and workers bring in, and the way to place them that brings in the most"><span class="ti ti-kingdom" aria-hidden="true"></span>Kingdom</button>
       </nav>
       <div class="top-right">
         <div class="seg" id="filter-seg" role="group" aria-label="Which skills to show">
@@ -167,6 +168,12 @@
         <div class="msg" id="clues-msg" hidden></div>
         <div id="clues-body"></div>
       </section>
+
+      <!-- Kingdom (v3.7, under More): Managing Miscellania -->
+      <section class="view" id="view-kingdom" hidden>
+        <div id="kingdom-account"></div>
+        <div id="kingdom-body"></div>
+      </section>
     </main>
 
     <footer class="status">
@@ -207,7 +214,7 @@
       <div class="msg" id="settings-msg" hidden></div>
 
       <h3>About</h3>
-      <p class="note">Planner+ (formerly Skills+, and before that Hiscores+) reads the <a href="https://2004.lostcity.rs/hiscores" target="_blank" rel="noopener">Lost City hiscores</a> API,
+      <p class="note">Planner+ (formerly Skills+, and before that Hiscores+) reads the <a href="https://2005.lostcity.rs/hiscores" target="_blank" rel="noopener">Lost City hiscores</a> API,
         which allows one request every two seconds, so lookups queue up politely.
         Hiscores update when a player logs out.</p>
       <p class="note">The planner's levels and XP, and its monsters with their stats and what they drop, come from Lost City's own server content (rev 274: drop tables read from its scripts, checked against

@@ -9,9 +9,12 @@ import { SKILL_BY_KEY } from './skills.js';
 import { ITEMS } from './gamedata.js';
 
 export const QUEST_BY_KEY = new Map(QUESTS.map(q => [q.key, q]));
-export const guideUrl = q => `https://2004.losthq.rs/?p=questguides&quest=${encodeURIComponent(q.lhq)}`;
-const SHOWS = ['all', 'free', 'members', 'mini'], STATUSES = ['any', 'todo', 'progress', 'ready', 'done'];
-const SHOW_WORDS = { all: 'All', free: 'Free', members: 'Members', mini: 'Miniquests' };
+// (v3.7: a quest LostHQ has no guide for yet links the OSRS Wiki's)
+export const guideUrl = q => (q.lhq ? `https://2004.losthq.rs/?p=questguides&quest=${encodeURIComponent(q.lhq)}` : q.guide);
+const SHOWS = ['all', 'free', 'members', 'mini', 'new'], STATUSES = ['any', 'todo', 'progress', 'ready', 'done'];
+const SHOW_WORDS = { all: 'All', free: 'Free', members: 'Members', mini: 'Miniquests', new: 'New' };
+// (v3.7) The newest quests: the last game update's (rev 289, 19 December 2026)
+const NEWEST = Math.max(...QUESTS.map(q => q.added || 0));
 const STATUS_WORDS = { any: 'Any', todo: 'To do', progress: 'In progress', ready: 'Can start', done: 'Done' };
 
 // The quest points of what's ticked
@@ -90,7 +93,7 @@ export function createQuestUi(P) {
     const ready = rows.filter(r => !r.done && !r.going && r.n.state === 'ok').length;
     const going = rows.filter(r => r.going).length;
     const terms = U.find.toLowerCase().split(/\s+/).filter(Boolean);
-    const shown = rows.filter(({ q, done: d, going: g, n }) => (U.show === 'all' || (U.show === 'mini' ? q.mini : !q.mini && (U.show === 'members') === !!q.members))
+    const shown = rows.filter(({ q, done: d, going: g, n }) => (U.show === 'all' || (U.show === 'new' ? q.added === NEWEST : U.show === 'mini' ? q.mini : !q.mini && (U.show === 'members') === !!q.members))
       && (U.status === 'any' || (U.status === 'done' ? d : U.status === 'todo' ? !d : U.status === 'progress' ? g : !d && !g && n.state === 'ok'))
       && terms.every(t => q.name.toLowerCase().includes(t)));
     const pct = Math.round((qp / QUEST_POINTS) * 100);
@@ -119,7 +122,7 @@ export function createQuestUi(P) {
       : `<span class="q-maybe">?</span> ${esc(missing.join(', ')) || 'Your levels aren\'t in yet'}`;
     return `<tr class="q-row${d ? ' is-done' : ''}${going ? ' is-going' : ''}${open ? ' is-open' : ''}" data-quest="${q.key}">
       <td class="q-done"><input type="checkbox" data-quest-done="${q.key}"${d ? ' checked' : ''} aria-label="${esc(q.name)} done"></td>
-      <td><button type="button" class="linkish q-name" data-quest-open="${q.key}" aria-expanded="${open}">${esc(q.name)}</button>${q.mini ? ' <span class="c-faint small-note">miniquest</span>' : q.members ? '' : ' <span class="tag-free">Free</span>'}</td>
+      <td><button type="button" class="linkish q-name" data-quest-open="${q.key}" aria-expanded="${open}">${esc(q.name)}</button>${q.mini ? ' <span class="c-faint small-note">miniquest</span>' : q.members ? '' : ' <span class="tag-free">Free</span>'}${q.added === NEWEST ? ' <span class="tag-new" title="New in the game\'s last update">New</span>' : ''}</td>
       <td class="num">${q.qp || '–'}</td><td>${esc(q.difficulty || '')}</td><td>${esc(q.length || '')}</td>
       <td class="q-status">${status}</td></tr>
       ${open ? `<tr class="q-card-row"><td colspan="6">${cardHtml(q, n, d, steps)}</td></tr>` : ''}`;
@@ -148,7 +151,7 @@ export function createQuestUi(P) {
     const gives = [q.qp ? `<b>${q.qp}</b> quest point${q.qp === 1 ? '' : 's'}` : null, ...xp, q.xpNote ? esc(q.xpNote) : null].filter(Boolean);
     return `<div class="quest-card">
       <div class="qc-head"><b>${esc(q.name)}</b> <span class="c-muted">${q.mini ? 'Miniquest' : q.members ? 'Members' : 'Free'} · ${esc(q.difficulty || '')} · ${esc(q.length || '')}</span>
-        <a class="qc-guide" ${out(guideUrl(q))}>Full guide on LostHQ ↗</a></div>
+        <a class="qc-guide" ${out(guideUrl(q))}${q.lhq ? '' : ' title="LostHQ has no guide for it yet: the OSRS Wiki\'s is the same quest"'}>${q.lhq ? 'Full guide on LostHQ ↗' : 'Guide on the OSRS Wiki ↗'}</a></div>
       <div class="qc-grid">
         <div><h5>Starts</h5><p>${esc(q.start || '')}</p>
           <h5>It takes</h5>${needs.length ? `<div class="q-needs">${needs.join('')}</div>` : '<p class="c-faint">No skills or quests.</p>'}
@@ -159,7 +162,7 @@ export function createQuestUi(P) {
           ${unlocks.length ? `<p class="c-muted small-note">Needed for ${unlocks.map(o => `<button type="button" class="linkish" data-quest-open="${o.key}">${esc(o.name)}</button>${done.has(o.key) ? ' ✓' : ''}`).join(', ')}</p>` : ''}</div>
         <div><h5>Steps <span class="c-faint small-note">${on.size} of ${q.steps.length} ticked</span></h5><ol class="q-steps">${q.steps.map((s, i) => `<li${on.has(i) ? ' class="on"' : ''}><label><input type="checkbox" data-quest-step="${q.key}:${i}"${on.has(i) ? ' checked' : ''} aria-label="Step ${i + 1} done"><span>${esc(s)}</span></label></li>`).join('')}</ol>
           ${!d && on.size === q.steps.length ? `<p class="q-all-steps">Every step ticked: <button type="button" class="btn small" data-quest-finish="${q.key}">Mark ${esc(q.name)} done</button></p>` : ''}
-          <p class="c-faint small-note">The short version: LostHQ's guide has every detail.</p></div>
+          <p class="c-faint small-note">The short version: ${q.lhq ? 'LostHQ\'s guide' : 'the OSRS Wiki\'s guide'} has every detail.</p></div>
       </div>
       <label class="check qc-tick"><input type="checkbox" data-quest-done="${q.key}"${d ? ' checked' : ''}> I've done ${esc(q.name)}</label>
     </div>`;

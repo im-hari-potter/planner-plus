@@ -257,6 +257,26 @@ const SYMBOLS = {
     '.................',
   ],
   // (v3.6) Clues: a clue scroll, rolled at the top and bottom, with its writing
+  // (v3.7) Kingdom: a crown, gold with its gems
+  kingdom: [
+    '.................',
+    '.................',
+    '..K.....K.....K..',
+    '.KYK...KYK...KYK.',
+    '.KgK...KgK...KgK.',
+    '.KgK..KgygK..KgK.',
+    '.KygKKgyyygKKgyK.',
+    '.KyygyyyYyyygyyK.',
+    '.KyyyyyyyyyyyyyK.',
+    '.KyrryyybyyyrryK.',
+    '.KyRRyyynyyyRRyK.',
+    '.KyyyyyyyyyyyyyK.',
+    '.KdddddddddddddK.',
+    '..KKKKKKKKKKKKK..',
+    '.................',
+    '.................',
+    '.................',
+  ],
   clues: [
     '.................',
     '.................',
@@ -297,9 +317,9 @@ const SYMBOLS = {
     '.................',
   ],
 };
-// (the sheet's order: the tabs'; v3.6: More, then the tabs on its row. Quests' is the quest list's own side
+// (the sheet's order: the tabs'; v3.6: More, then the tabs on its row (v3.7: and Kingdom). Quests' is the quest list's own side
 // icon, its star kept: the frame the others are drawn in)
-const TAB_ORDER = ['lookup', 'compare', 'gains', 'leaders', 'goals', 'bank', 'prices', 'gear', 'npcs', 'more', 'quests', 'clues'];
+const TAB_ORDER = ['lookup', 'compare', 'gains', 'leaders', 'goals', 'bank', 'prices', 'gear', 'npcs', 'more', 'quests', 'clues', 'kingdom'];
 
 // partyhat: the blue partyhat's 32 x 32 item icon, RGBA.
 export async function appIcons(content, { partyhat }) {

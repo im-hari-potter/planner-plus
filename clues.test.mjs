@@ -6,7 +6,7 @@ import { CLUES, CLUE_REWARDS, CLUE_MAPS, CLUE_PICS } from './cluedata.js';
 import { sextantText, parseCoords, spotOf, findClues, rewardsOf, anyOf, kindGroup, TIERS, CLUE_BY_ID } from './clues.js';
 import { solve, solvable, slide, direction, SOLVED, isSolved } from './puzzle.js';
 import { QUESTS, QUEST_POINTS } from './questdata.js';
-import { needsOf, questPoints, QUEST_BY_KEY } from './quest-ui.js';
+import { needsOf, questPoints, QUEST_BY_KEY, guideUrl } from './quest-ui.js';
 import { ITEMS } from './gamedata.js';
 
 // ── The clues ──
@@ -157,15 +157,15 @@ test("the puzzle box: every shuffle the server makes (101 slides at random) is s
 });
 
 // ── Quests ──
-test("the quests: the server's list, 18 free and 45 members, 135 quest points, and the two miniquests", () => {
+test("the quests: the server's list (rev 289), 18 free and 50 members, 145 quest points, and the two miniquests", () => {
   const quests = QUESTS.filter(q => !q.mini);
-  assert.equal(quests.length, 63);
-  assert.deepEqual([quests.filter(q => !q.members).length, quests.filter(q => q.members).length], [18, 45]);
-  assert.equal(QUEST_POINTS, 135);
-  assert.equal(quests.reduce((t, q) => t + q.qp, 0), 135);
+  assert.equal(quests.length, 68);
+  assert.deepEqual([quests.filter(q => !q.members).length, quests.filter(q => q.members).length], [18, 50]);
+  assert.equal(QUEST_POINTS, 145);
+  assert.equal(quests.reduce((t, q) => t + q.qp, 0), 145);
   assert.deepEqual(QUESTS.filter(q => q.mini).map(q => q.name), ["Alfred Grimhand's Barcrawl", 'Mage Arena']);
   for (const q of QUESTS) {
-    assert.ok(q.steps.length >= 2 && q.lhq && q.start && q.difficulty, q.key);
+    assert.ok(q.steps.length >= 2 && (q.lhq || q.guide) && q.start && q.difficulty, q.key);
     for (const k of q.quests) assert.ok(QUEST_BY_KEY.has(k), `${q.key} needs ${k}`);
   }
   const q = k => QUEST_BY_KEY.get(k);
@@ -176,6 +176,29 @@ test("the quests: the server's list, 18 free and 45 members, 135 quest points, a
   assert.equal(q('legends').skills.magic, 56);
   assert.deepEqual(q('itwatchtower').xp, { magic: 15300 });
   assert.match(q('desertrescue').xpNote, /4,650 XP twice/);
+});
+
+test("(v3.7) rev 289's five new quests: the server's quest points, XP and checks; the OSRS Wiki's guides while LostHQ has none", () => {
+  const q = k => QUEST_BY_KEY.get(k);
+  const added = QUESTS.filter(x => x.added === 289).map(x => x.name);
+  assert.deepEqual(added, ['Haunted Mine', 'In Search of the Myreque', 'Monkey Madness', 'Throne of Miscellania', 'Troll Romance']);
+  assert.deepEqual(['hauntedmine', 'routequest', 'mm', 'misc', 'troll_love'].map(k => q(k).qp), [2, 2, 3, 1, 2]);
+  // (Haunted Mine's quest points a number in its script, Troll Romance's and the Myreque's send_quest_complete2)
+  assert.deepEqual(q('hauntedmine').xp, { strength: 22000 });
+  assert.deepEqual(q('troll_love').xp, { strength: 4000, agility: 8000 });
+  assert.deepEqual(q('routequest').xp, { attack: 600, defence: 600, strength: 600, hitpoints: 600, crafting: 600 });
+  // Monkey Madness: Daero's training, one way or the other
+  assert.deepEqual(q('mm').xp, { attack: 20000, defence: 20000, strength: 35000, hitpoints: 35000 });
+  assert.match(q('mm').xpNote, /35,000 in Attack and Defence/);
+  assert.deepEqual(q('misc').xp, {});
+  // the checks their scripts make before they start
+  assert.deepEqual([q('misc').quests, q('mm').quests, q('hauntedmine').quests, q('troll_love').quests, q('routequest').quests], [['hero', 'viking'], ['tree', 'grandtree'], ['priestperil'], ['troll'], ['druidspirit']]);
+  assert.deepEqual([q('hauntedmine').skills, q('troll_love').skills, q('routequest').skills], [{ crafting: 35, agility: 15 }, { agility: 28 }, { agility: 25 }]);
+  for (const k of ['hauntedmine', 'routequest', 'mm', 'misc', 'troll_love']) {
+    assert.equal(q(k).lhq, null, k);
+    assert.match(guideUrl(q(k)), /^https:\/\/oldschool\.runescape\.wiki\/w\//, k);
+  }
+  assert.equal(guideUrl(q('dragon')), 'https://2004.losthq.rs/?p=questguides&quest=dragonslayer');
 });
 
 test('what a quest takes, against your levels and your ticks', () => {
@@ -215,14 +238,18 @@ const short = items => items.map(i => [i.slug, i.count, ...(i.noted ? ['noted'] 
 const INV = [{ slot: 0, icon: 'coins_100', count: 120 }, { slot: 1, icon: 'lawrune', count: 7 }, { slot: 2, icon: 'rune_platebody' }, { slot: 4, icon: 'cert_lobster', count: 5 }];
 
 test("a casket's rewards read from a screenshot of the game: each one, how many, noted or not, and the kind of clue they fit", () => {
-  // the server's trail_reward.if: 3 by 2 slots of 32 pixels, its first at 243, 93 on the canvas
-  assert.deepEqual(CLUE_READ.window, { cols: 3, rows: 2, pitchX: 32, pitchY: 32, x: 243, y: 93 });
+  // the server's trail_reward.if: 3 by 2 slots of 32 pixels (v3.7, rev 289: 3 by 3, all nine of the casket's), its first at 243, 93 on the canvas
+  assert.deepEqual(CLUE_READ.window, { cols: 3, rows: 3, pitchX: 32, pitchY: 32, x: 243, y: 93 });
   const { r, items, unknown } = readIt(fakeReward({ items: [{ icon: 'rune_platebody' }, { icon: 'coins_1000', count: 3456 }, { icon: 'cert_lobster', count: 13 }, { icon: 'lawrune', count: 42 }, { icon: 'magic_longbow' }, { icon: 'holy_book_s_page1' }], inventory: INV }));
   assert.deepEqual([r.x, r.y, unknown], [243, 93, 0]);
   assert.deepEqual(short(items), [['rune_platebody', 1], ['coins', 3456], ['lobster', 13, 'noted'], ['lawrune', 42], ['magic_longbow', 1], ['holy_book_s_page1', 1, 4]]);
   // (a book's four pages look the same: any of them)
   assert.deepEqual(items[5].alts, ['holy_book_s_page1', 'holy_book_s_page2', 'holy_book_s_page3', 'holy_book_s_page4']);
   assert.deepEqual(tiersOf(items), ['hard']);
+  // (v3.7) a hard casket's seventh to ninth rewards, rev 289's third row: read too
+  const nine = readIt(fakeReward({ items: [{ icon: 'rune_platebody' }, { icon: 'coins_1000', count: 3456 }, { icon: 'cert_lobster', count: 13 }, { icon: 'lawrune', count: 42 }, { icon: 'magic_longbow' },
+    { icon: 'rune_kiteshield' }, { icon: 'deathrune', count: 50 }, { icon: 'rune_full_helm' }], inventory: INV }));
+  assert.deepEqual(short(nine.items).slice(5), [['rune_kiteshield', 1], ['deathrune', 50], ['rune_full_helm', 1]]);
   // (the scene behind the icons, not the scroll: found all the same)
   assert.deepEqual(short(readIt(fakeReward({ items: [{ icon: 'rune_platebody' }, { icon: 'coins_1000', count: 3456 }], scroll: false, seed: 4 })).items), [['rune_platebody', 1], ['coins', 3456]]);
   // a darker brightness setting, allowed for

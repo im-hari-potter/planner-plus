@@ -19,7 +19,8 @@ import { createNpcUi, isSlayerGoal } from './npc-ui.js';
 import { createGearUi, hitPct } from './gear-ui.js';
 import { createQuestUi } from './quest-ui.js';
 import { createClueUi } from './clue-ui.js';
-import { styleOfSkillGoal } from './loot.js';
+import { createKingdomUi } from './kingdom-ui.js';
+import { styleOfSkillGoal, monsterId } from './loot.js';
 import { COMBAT_SPELLS, EQUIPMENT } from './geardata.js';
 import { sortTh, sortFrom, savedSort, sortedBy, tableScrolls, restoreTableScrolls } from './tablesort.js';
 
@@ -441,6 +442,8 @@ export function createPlanner(ctx) {
   // ── The DPS tab (gear-ui.js, v3.5) ─────────────────────────────────────
   // What you wear and how it fights. Goals ask it for their tips, and a monster's page for "You against it".
   let gearUi = null;
+  // (v3.7) Compare's ⚔ DPS before an account is picked: the DPS tab asks for one, then fights that player
+  let pendingFight = null;
   const gear = () => gearUi || (gearUi = createGearUi({
     esc, fmt, iconImg, itemIcon, itemName, S, $, api, errorText,
     searchTerms, searchHit, entered,
@@ -471,10 +474,20 @@ export function createPlanner(ctx) {
     inLostKit: !!ctx.inLostKit,
     redraw: () => render('clues'),
   }));
+  // (v3.7) The Kingdom tab: Managing Miscellania, priced as the Prices tab prices things
+  let kingdomUi = null;
+  const kingdom = () => kingdomUi || (kingdomUi = createKingdomUi({
+    esc, fmt, $, itemIcon, store, safe, renderAccount, gpShort, prices,
+    priceOf: slug => prices.priceOf(slug),
+    account: () => S.account,
+    goTab: tab => ctx.goTab(tab),
+    redraw: () => render('kingdom'),
+  }));
 
   // ── Storage per account ─────────────────────────────────────────────────
   const safe = () => (S.account ? toSafeName(S.account) : '');
-  const goals = () => (safe() ? store.get('goals.' + safe(), []) : []);
+  // (v3.7: a Slayer goal's monster saved under an id the revision changed, the ice giant's, read as its new one)
+  const goals = () => (safe() ? store.get('goals.' + safe(), []).map(g => (g && g.npc && monsterId(g.npc) !== g.npc ? { ...g, npc: monsterId(g.npc) } : g)) : []);
   const saveGoals = list => { store.set('goals.' + safe(), list); ctx.onChange?.(); };
   function bank() {
     if (!safe()) return { items: {}, updated: 0 };
@@ -504,6 +517,7 @@ export function createPlanner(ctx) {
     S.profile = null;
     showMsg('goals-msg', '');
     loadProfile();
+    if (pendingFight) { const f = pendingFight; pendingFight = null; gear().fightPlayer(f.name, f.profile); }
     return true;
   }
 
@@ -1194,6 +1208,8 @@ export function createPlanner(ctx) {
     const size = small ? ICON_SIZE / 2 : ICON_SIZE;
     const x = (it.icon % ICONS_PER_ROW) * size, y = Math.floor(it.icon / ICONS_PER_ROW) * size;
     const bg = small ? `background-size:${ICONS_PER_ROW * size}px auto;` : '';
+    // (v3.7) an item of the 2005 update's no one has drawn yet: its name, and an empty frame where its picture goes
+    if (it.nopic) return `<span class="item nopic${small ? ' sm' : ''}" role="img" aria-label="${esc(it.name)}" title="${esc(`${it.name} (no picture yet)`)}"></span>`;
     return `<span class="item${it.more ? ' more' : ''}${small ? ' sm' : ''}" style="${bg}background-position:-${x}px -${y}px" role="img" aria-label="${esc(it.name)}" title="${esc(it.name)}"></span>`;
   }
   const itemName = slug => esc(ITEMS[slug]?.name || slug);
@@ -1455,9 +1471,11 @@ export function createPlanner(ctx) {
       ${where === 'bank' && S.account ? `<span class="c-faint">Each account has its own bank and goals.</span>` : ''}
       ${where === 'quests' && S.account ? `<span class="c-faint">Each account has its own quests.</span>` : ''}
       ${where === 'clues' && S.account ? `<span class="c-faint">Each account has its own clues.</span>` : ''}
+      ${where === 'kingdom' && S.account ? `<span class="c-faint">Each account has its own kingdom.</span>` : ''}
     </div>`;
     if (!S.account) {
       el.innerHTML += where === 'quests' ? `<div class="empty">Enter your username to tick off your quests. Your levels come from the hiscores; what you tick stays in this browser.</div>`
+        : where === 'kingdom' ? `<div class="empty">Enter your username to keep your kingdom's numbers with the account (they stay in this browser). The sums work either way.</div>`
         : where === 'clues' ? `<div class="empty">Enter your username to count your clues and tick off what they gave you (it stays in this browser). Every clue's answer, the rewards and the puzzle solver are below either way.</div>`
         : `<div class="empty">Enter your username to plan goals. Your XP comes from the hiscores; goals and your bank stay in this browser.</div>`;
     }
@@ -3249,7 +3267,9 @@ export function createPlanner(ctx) {
       // (v3.6)
       'questFind', 'questDone', 'clueFind', 'clueN', 'clueGot',
       // (v3.6.1)
-      'questStep']) {
+      'questStep',
+      // (v3.7)
+      'kd', 'kdN']) {
       if (el.dataset?.[a]) return `[data-${a.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${el.dataset[a]}"]`;
     }
     if (el.dataset?.shotAs) return `[data-shot-as="${el.dataset.shotAs}"]`;
@@ -3271,6 +3291,7 @@ export function createPlanner(ctx) {
     if (tab === 'gear') gear().renderGear();
     if (tab === 'quests') quest().render();
     if (tab === 'clues') clue().render();
+    if (tab === 'kingdom') kingdom().render();
     if (!keep) return;
     const scope = goal ? view.querySelector(`[data-goal="${goal}"]`) : view;
     const el = scope?.querySelector(key);
@@ -3332,7 +3353,7 @@ export function createPlanner(ctx) {
 
   // ── Events ──────────────────────────────────────────────────────────────
   function wire() {
-    for (const id of ['view-goals', 'view-npcs', 'view-bank', 'view-prices', 'view-gear', 'view-quests', 'view-clues']) {
+    for (const id of ['view-goals', 'view-npcs', 'view-bank', 'view-prices', 'view-gear', 'view-quests', 'view-clues', 'view-kingdom']) {
       const root = $(id);
       root.addEventListener('submit', onSubmit);
       root.addEventListener('click', onClick);
@@ -3474,6 +3495,7 @@ export function createPlanner(ctx) {
     // (v3.6: the Quests and Clues tabs)
     if (t.closest('#view-quests') && quest().onClick(e)) return;
     if (t.closest('#view-clues') && clue().onClick(e)) return;
+    if (t.closest('#view-kingdom') && kingdom().onClick(e)) return;
     // (v3.5: the DPS tab, and a monster page's way to it)
     if (gear().onClick(e)) return;
     // (the NPCs tab, and a Slayer goal's own buttons)
@@ -3691,6 +3713,7 @@ export function createPlanner(ctx) {
     if (t.id === 'clue-file') { if (t.files?.length) clue().onFiles(t.files); t.value = ''; return; }
     if (t.closest?.('#view-quests') && quest().onChange(e)) return;
     if (t.closest?.('#view-clues') && clue().onChange(e)) return;
+    if (t.closest?.('#view-kingdom') && kingdom().onChange(e)) return;
     if (npc().onChange(e)) return;
     if (gear().onChange(e)) return;
     // The screenshot review: what's ticked, and which look-alike a line is.
@@ -4018,5 +4041,10 @@ export function createPlanner(ctx) {
     // (the NPCs tab's address: #npcs, or #npcs/<monster>)
     get npcOpen() { return npc().open; },
     openNpc(id) { npc().showNpc(id); },
+    // (v3.7) Compare's ⚔ DPS: the DPS tab, against that player (their profile, when Compare has it)
+    fightPlayer(name, profile = null) {
+      if (S.account) gear().fightPlayer(name, profile); else pendingFight = { name, profile };
+      ctx.goTab('gear'); window.scrollTo({ top: 0 });
+    },
   };
 }

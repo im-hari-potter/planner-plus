@@ -108,7 +108,11 @@ test('every item there is has an icon to be read by (v3.1); a planner item\'s co
   // (the market's armour sets aren't items in the game, so never in a bank; nor a ring of forging's charges, nor the clue
   // a kill can give, which stands for any clue of its tier)
   const bankable = Object.keys(ITEMS).filter(k => !ITEMS[k].set && !ITEMS[k].charge && !ITEMS[k].clue && !/^coins_\d+$/.test(k));
-  assert.deepEqual(bankable.filter(k => !read.has(k)), []);
+  // (v3.7: but rev 289's new items LostHQ hasn't drawn: without a picture (nopic), or with the market's (mpic), shown but
+  // not read: read once LostHQ draws them)
+  assert.deepEqual(bankable.filter(k => !read.has(k) && !ITEMS[k].nopic && !ITEMS[k].mpic), []);
+  assert.ok(ITEMS.dragon_platelegs.nopic || ITEMS.dragon_platelegs.mpic || read.has('dragon_platelegs'));
+  assert.ok(!Object.keys(ITEMS).some(k => (ITEMS[k].nopic || ITEMS[k].mpic) && read.has(k)), 'nothing read by a picture it has not got, or only the market has');
   assert.ok(Object.keys(ITEMS).length > 1900, 'about 2,000 items: the planner\'s and every other');
   // (v2.8 to v3.0) What only Thieving and Agility name wasn't read (loot, a lockpick, an Agility Arena ticket); from v3.1 every item is
   for (const k of ['silk', 'king_worm', 'lockpick', 'agilityarena_ticket']) assert.ok(read.has(k), k);
@@ -379,4 +383,24 @@ test('inventory: screenshots add up (each is a trip), and the review is the bank
   const ash = rows.find(r => r.icon === 'ashes');
   assert.ok(ash.choices.includes('soda_ash'));
   assert.equal(rows.filter(r => r.slug === 'rune_scimitar').reduce((n, r) => n + r.count, 0), 3);
+});
+
+// (v3.7) 2005's bank: 288 slots (rev 289's bank_main.if: 36 rows, scroll 1367), told from 2004's by its grip
+test("2005's bank, 288 slots, read like 2004's: its grip says which, and its last rows are read", async () => {
+  const { BANK_2004, BANK_2005, readBank: read, prepareIcons: prep } = await import('./bankread.js');
+  const { fakeBank } = await import('./bankfake.mjs');
+  const D = await import('./bankread-data.js');
+  const { readFileSync } = await import('node:fs');
+  const { decodePng } = await import('./testpng.mjs');
+  const icons = prep(decodePng(readFileSync(new URL('./bankicons.png', import.meta.url))), D.BANK_ICONS, D.BANK_ICONS_PER_ROW);
+  assert.deepEqual([BANK_2004, BANK_2005], [{ rows: 30, scrollHeight: 1145 }, { rows: 36, scrollHeight: 1367 }]);
+  // (the layout the build read is rev 289's, 2005's)
+  assert.deepEqual([D.BANK_LAYOUT.rows, D.BANK_LAYOUT.scrollHeight], [36, 1367]);
+  const top = read(fakeBank({ items: [{ slot: 0, icon: 'lawrune', count: 4000 }], size: BANK_2005 }), icons, D.STACK_FONT, D.BANK_LAYOUT);
+  assert.deepEqual([top.ok, top.scroll, top.slotsInBank], [true, 0, 288]);
+  const deep = read(fakeBank({ items: [{ slot: 250, icon: 'coal', count: 900 }, { slot: 287, icon: 'firerune', count: 5 }], size: BANK_2005, scroll: 1367 - 229 }), icons, D.STACK_FONT, D.BANK_LAYOUT);
+  assert.deepEqual(deep.slots.map(s => [s.slot, s.entry.slug, s.count]), [[250, 'coal', 900], [287, 'firerune', 5]]);
+  // 2004's, as before
+  const old = read(fakeBank({ items: [{ slot: 239, icon: 'lawrune', count: 3 }], size: BANK_2004, scroll: 1145 - 229 }), icons, D.STACK_FONT, D.BANK_LAYOUT);
+  assert.deepEqual([old.slotsInBank, old.slots.map(s => s.slot)], [240, [239]]);
 });

@@ -93,7 +93,7 @@ html { scroll-padding-top: calc(var(--top-h, 52px) + 8px); }
    v3.3.2: Bank the gold "$" of the game's bank icon on the minimap, the tabs' order with NPCs last). Clear
    of the active tab's gold line under it. Its address carries a stamp of the picture, so a browser fetches
    the new one with these sizes, not an old one it kept. */
-.ti { display: inline-block; flex: 0 0 auto; width: 26px; height: 24px; margin: -4px 5px -1px -3px; vertical-align: middle; background-image: url('tabicons.png?v=a4e4962ed6'); background-size: 312px 24px; background-repeat: no-repeat; image-rendering: pixelated; }
+.ti { display: inline-block; flex: 0 0 auto; width: 26px; height: 24px; margin: -4px 5px -1px -3px; vertical-align: middle; background-image: url('tabicons.png?v=2478313935'); background-size: 338px 24px; background-repeat: no-repeat; image-rendering: pixelated; }
 .tabs .tab { display: inline-flex; align-items: center; }
 .ti.ti-lookup { background-position: 0 0; }
 .ti.ti-compare { background-position: -26px 0; }
@@ -108,6 +108,7 @@ html { scroll-padding-top: calc(var(--top-h, 52px) + 8px); }
 .ti.ti-more { background-position: -234px 0; }
 .ti.ti-quests { background-position: -260px 0; }
 .ti.ti-clues { background-position: -286px 0; }
+.ti.ti-kingdom { background-position: -312px 0; }
 @media (max-width: 520px) { .ti { margin: -3px 4px 0 -2px; } }
 .brand { display: flex; align-items: center; gap: 6px; font-size: 16px; color: var(--gold-hi); white-space: nowrap; }
 .brand img { image-rendering: pixelated; }
@@ -519,6 +520,8 @@ table.grid th.wrap .th-sort { white-space: normal; }
 /* A way to train with no item to show (an Agility course): the skill's own icon in the item's place. */
 .item.blank { background: none; display: inline-flex; align-items: center; justify-content: center; }
 .item.blank.sm .ico { width: 16px; height: 16px; background-size: contain; }
+/* (v3.7) An item no one has drawn yet (the 2005 update's): a faint frame in its place. */
+.item.nopic { background: none; border: 1px dashed var(--faint); border-radius: 4px; box-sizing: border-box; opacity: 0.6; }
 
 .plan-account { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .plan-account form { align-items: center; gap: 6px; }
@@ -1053,6 +1056,7 @@ table.quests-t tr.is-open td { background: rgba(240, 196, 25, 0.1); }
 table.quests-t td.q-status { font-family: var(--small); font-size: 13px; }
 .q-name { text-align: left; }
 .tag-free { margin-left: 4px; padding: 0 4px; border: 1px solid #3f6b2a; border-radius: 3px; font-family: var(--small); font-size: 12px; color: #9be07a; }
+.tag-new { margin-left: 4px; padding: 0 4px; border: 1px solid #8a6d12; border-radius: 3px; font-family: var(--small); font-size: 12px; color: #ffd27f; }
 .q-ok { color: var(--win); }
 .q-no { color: var(--lose); }
 .q-maybe { color: var(--rank); }
@@ -1184,3 +1188,23 @@ table.grid.clue-t tbody tr.is-new td { background: rgba(98, 196, 98, 0.13); }
   .clue-solve .seg, .quest-filters .seg { flex-wrap: wrap; flex-shrink: 1; }
   table.clue-t th:nth-child(3), table.clue-t td:nth-child(3) { display: none; }
   table.clue-t td.l { white-space: normal; } }
+
+/* ── Kingdom (v3.7): Managing Miscellania ─────────────────────────────────── */
+.kd-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 15px; }
+.kd-inputs label { display: inline-flex; align-items: center; gap: 6px; }
+.kd-inputs .input.num { width: 60px; text-align: right; }
+.kd-inputs .input.kd-coffers { width: 104px; }
+.kd-sum { margin: 10px 0 4px; font-size: 15px; }
+.kd-sum b { color: #fff; font-weight: normal; }
+.kd-best h4, .kd-mine h4 { margin: 0 0 8px; font-weight: normal; font-size: 16px; color: var(--gold-hi); }
+table.kd-t td .item { vertical-align: middle; }
+table.kd-t td.kd-items { white-space: normal; }
+.kd-it { display: inline-flex; align-items: center; gap: 2px; margin-right: 8px; white-space: nowrap; font-family: var(--small); font-size: 14px; }
+table.grid.kd-t tbody tr.kd-top td { background: rgba(240, 196, 25, 0.12); }
+table.kd-t tfoot td { border-top: 1px solid var(--gold-dim); }
+.kd-jobs { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 8px; }
+.kd-job { display: inline-flex; align-items: center; gap: 6px; }
+.kd-job-name { min-width: 92px; }
+.kd-job .got-box .input.num { width: 40px; }
+.kd-days summary { cursor: pointer; color: var(--muted); }
+.kd-days[open] summary { margin-bottom: 6px; }
